@@ -27,6 +27,8 @@ Options:
                     inject interrupts by itself.
   --function NAME   a substring of the function's path (required), as
                     `list_points` prints it
+  --exact           NAME is the whole path: sweep that function only, not
+                    the others whose paths contain it (its closures)
   --occurrence N    inject when the point is reached for the Nth time
                     (default 1)
   --vector V        the interrupt vector (default: the timer's)
@@ -92,6 +94,7 @@ def main():
     ap.add_argument("--occurrence", type=int, default=1)
     ap.add_argument("--vector", type=int)
     ap.add_argument("--hold", action="store_true")
+    ap.add_argument("--exact", action="store_true")
     ap.add_argument("--max-hold-steps", type=int)
     ap.add_argument("--points")
     ap.add_argument("--flags", default="-Zmiri-tree-borrows")
@@ -128,6 +131,8 @@ def main():
         seen = {}
         for m in POINT.finditer(open(out + "/list.log", errors="replace").read()):
             fn, block, stmt, _kind, eligible, path, line, _col = m.groups()
+            if args.exact and fn != args.function:
+                continue
             seen.setdefault((int(block), int(stmt)), (eligible == "true", f"{os.path.basename(path)}:{line}", fn))
         if not seen:
             sys.exit(f"no point of a function matching `{args.function}` was reached "
@@ -140,6 +145,7 @@ def main():
         print(f"{fns[0]}: {len(seen)} points, an interrupt can be delivered at {len(points)}", flush=True)
 
     inject = "".join(f"{k} = {v}\n" for k, v in (
+        ("exact", "true" if args.exact else None),
         ("occurrence", args.occurrence), ("vector", args.vector),
         ("mode", '"hold"' if args.hold else None), ("max_hold_steps", args.max_hold_steps),
     ) if v is not None)
