@@ -1,0 +1,15 @@
+[package]
+name = "virtio-net-q35"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+aster-bigtcp = { path = "../../asterinas/kernel/libs/aster-bigtcp" }
+aster-block = { path = "../../asterinas/kernel/core/comps/block" }
+aster-network = { path = "../../asterinas/kernel/core/comps/network" }
+aster-virtio = { path = "../../asterinas/kernel/core/comps/virtio" }
+component = { path = "../../asterinas/kernel/libs/comp-sys/component" }
+ostd = { path = "../../asterinas/ostd" }
+
+[workspace]
+exclude = ["target/osdk/base", "target/osdk/test-base"]
