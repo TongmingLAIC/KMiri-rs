@@ -1,20 +1,27 @@
 page_table = true
 total_mem_size = 0x200_0000
 
-# Inject a timer interrupt after each basic block with probability 0.0002
-# (seed 3). Also used by `tests/vmspace-activate-irq-control`.
-# The injection points count basic blocks from boot, so they move whenever the
-# boot path changes. Seed 1 stopped hitting the use-after-free once the kernel
-# read ACPI at boot: the race then trips the kernel's own refcount assertion
-# first. Seed 2 went the same way once the kernel took the TSC code of x86
-# (asterinas#92). Seed 3 reports the use-after-free in `VmSpace::activate`.
 [irq]
 enabled = true
 tick_interval_basic_blocks = 0
 inject_at_basic_blocks = []
-random_injection_rate = 0.0002
-random_seed = 3
+random_injection_rate = 0.0
+random_seed = 0
 trace = false
+
+# One timer interrupt inside `VmSpace::activate`, between its load of the
+# CPU's activated-VM-space pointer and its store of its own: at the start of
+# basic block 6, the `self.cpus.add` call, the second time the kernel gets
+# there (the first `activate` finds no VM space activated before it, so there
+# is nothing to release twice). An interrupt at any point of basic blocks 3 to
+# 10 has the same effect (`tool/irq-sweep.py` shows it); before and after
+# them it has none. The point is in the function, so it does not move when
+# the boot path changes, as the random injection points that this test used
+# before did.
+[[irq.inject]]
+function = "ostd::mm::VmSpace::activate"
+block = 6
+occurrence = 2
 
 [ioapic]
 
