@@ -70,6 +70,7 @@ DEVICES = {
     "virtio_net.rs": union(VIRTIO_MMIO, VIRTIO_PCI),
     "virtio_gpu.rs": {"ui": ["gpu"]},
     "pflash_cfi01.rs": {"ui": ["pflash"]},
+    "pit.rs": {"ui": ["pit", "hpet", "halt"], "ast": ["pit-tsc-calibration"]},
     "uart16550.rs": {"ui": ["uart"], "ast": ["init"], "bos": ["SMOKE"]},
     "plic.rs": {"ui": ["plic"], "bos": ["SMOKE"]},
     "clint.rs": {"ui": ["clint"], "bos": ["SMOKE"]},

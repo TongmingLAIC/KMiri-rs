@@ -1,0 +1,25 @@
+page_table = true
+total_mem_size = 0x200_0000
+
+[irq]
+enabled = true
+tick_interval_basic_blocks = 20000
+inject_at_basic_blocks = []
+random_injection_rate = 0.0
+random_seed = 0
+trace = false
+
+[ioapic]
+
+[acpi]
+
+# The PIT of a PC: I/O ports 0x40 to 0x43, ISA IRQ 0.
+[pit]
+
+# The CPU does not enumerate the TSC frequency, as QEMU's default CPU models:
+# the kernel has to measure the TSC against a timer.
+[cpuid]
+tsc_frequency = false
+
+# Every CPU has a TLB: the kernel must flush the mappings it changes.
+[tlb]
