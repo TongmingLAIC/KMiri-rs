@@ -1,7 +1,9 @@
 //! Control for `tests/vmspace-activate-irq`: the same program, but the main
 //! loop disables local IRQs around each `activate`, so the timer callback
-//! cannot run inside it. It uses that test's `kmiri.toml`, so timer interrupts
-//! are injected at the same rate.
+//! cannot run inside it. `kmiri.toml` in this directory asks for that test's
+//! interrupt inside `activate`, which cannot be delivered there now, and
+//! injects timer interrupts at random, so that the callback runs between the
+//! calls.
 //!
 //! Expected: no Undefined Behavior; the timer callback runs and the kernel
 //! exits normally.

@@ -1,0 +1,26 @@
+page_table = true
+total_mem_size = 0x200_0000
+
+# Inject a timer interrupt after each basic block with probability 0.0002:
+# the timer callback runs many times, between the calls of `activate`.
+[irq]
+enabled = true
+tick_interval_basic_blocks = 0
+inject_at_basic_blocks = []
+random_injection_rate = 0.0002
+random_seed = 3
+trace = false
+
+# The interrupt of `tests/vmspace-activate-irq`: here the point is reached
+# with local IRQs off, so it cannot be delivered there.
+[[irq.inject]]
+function = "ostd::mm::VmSpace::activate"
+block = 6
+occurrence = 2
+
+[ioapic]
+
+[acpi]
+
+# Every CPU has a TLB: the kernel must flush the mappings it changes.
+[tlb]
