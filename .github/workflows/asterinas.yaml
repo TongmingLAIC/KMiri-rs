@@ -10,14 +10,18 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Initialize kmiri and asterinas submodules
+      - name: Initialize kmiri, asterinas and linux_vdso submodules
         run: |
           git submodule update --init --depth 1 -- kmiri
           git submodule update --init --depth 1 -- asterinas
+          git submodule update --init --depth 1 -- env/linux_vdso
 
       - name: Install toolchain and enable miri component
         run: rustc -V && rustup component add miri
 
       - name: Test Asterinas
+        # The full kernel of asterinas-user includes the Linux vDSO (kernel/core/src/vdso.rs).
+        env:
+          VDSO_LIBRARY_DIR: ${{ github.workspace }}/env/linux_vdso
         run: make -C kmiri asterinas-test-all
 
