@@ -1,0 +1,89 @@
+# The full Asterinas kernel (asterinas/kernel), one CPU, whose init process is
+# the [[user.step]] script below: KMiri interprets the kernel, and the script is
+# what the user program does at the kernel boundary. It makes the system calls
+# of init.c (open -> write -> write to a closed fd -> lseek -> read), takes a
+# page fault on its scratch page, and runs for a while in user mode, where a
+# timer interrupt arrives (the [[irq.inject]] below) and traps out of user mode.
+# The initramfs holds init.c built natively, which the kernel loads as its init
+# process; see `make asterinas-user`.
+page_table = true
+total_mem_size = 0x400_0000
+
+[irq]
+enabled = true
+tick_interval_basic_blocks = 0
+inject_at_basic_blocks = []
+random_injection_rate = 0.0
+random_seed = 0
+trace = true
+
+# A timer interrupt arrives while the program runs in user mode (the window of
+# `RawUserContext::run` after it turns interrupts on): it traps out of user mode
+# and `UserContext::execute` handles it with `PrivilegeLevel::User`.
+[[irq.inject]]
+function = "ostd::arch::trap::RawUserContext::run"
+block = 11
+statement = 0
+occurrence = 1
+
+[ioapic]
+
+[acpi]
+
+[[uart16550]]
+port_base = 0x3f8
+
+[tlb]
+
+[initrd]
+file = "initrd.cpio"
+
+[[user.step]]   # scratch memory
+nr = 9
+args = ["0", "0x1000", "3", "0x22", "-1", "0"]
+name = "buf"
+
+[[user.step]]
+write = "$buf"
+data = "/hello.txt\u0000"
+
+[[user.step]]
+write = "$buf+0x40"
+data = "hello\n"
+
+[[user.step]]   # open("/hello.txt", O_RDWR|O_CREAT, 0644)
+nr = 2
+args = ["$buf", "0o102", "0o644"]
+name = "fd"
+expect = ">=0"
+
+[[user.step]]   # write(fd, "hello\n", 6)
+nr = 1
+args = ["$fd", "$buf+0x40", "6"]
+expect = "6"
+
+[[user.step]]   # write to a closed fd
+nr = 1
+args = ["$fd+1", "$buf+0x40", "6"]
+expect = "-9"
+
+[[user.step]]   # the program computes for 30 ms: timer interrupts arrive in user mode
+run = "30000000"
+
+[[user.step]]   # lseek(fd, 0, SEEK_SET)
+nr = 8
+args = ["$fd", "0", "0"]
+expect = "0"
+
+[[user.step]]   # read(fd, buf + 0x80, 6)
+nr = 0
+args = ["$fd", "$buf+0x80", "6"]
+expect = "6"
+
+[[user.step]]
+check = "$buf+0x80"
+data = "hello\n"
+
+[[user.step]]   # exit_group(0)
+nr = 231
+args = ["0"]
