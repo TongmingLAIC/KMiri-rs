@@ -1,6 +1,7 @@
 /* The init program of the kmiri.toml script, for a native run: open -> write
- * -> write to a closed fd -> lseek -> read, printing each result, then
- * exit_group(0) if the bytes read back are those written.
+ * -> write to a closed fd -> lseek -> read, then pipe2 -> write -> read through
+ * the pipe, printing each result, then exit_group(0) if the bytes read back are
+ * those written.
  *
  * Under KMiri it is in the initramfs, which the kernel loads as its init
  * process, but it does not run: the [[user.step]] script of kmiri.toml makes
@@ -35,6 +36,15 @@ void _start(void) {
     long r = sc(0, fd, (long)buf, 6);
     put("read=", 5); putnum(r);
     int ok = r == 6;
+    for (int i = 0; i < 6; i++) ok &= buf[i] == "hello\n"[i];
+    int p[2];
+    long pr = sc(293, (long)p, 0, 0);
+    put("pipe2=", 6); putnum(pr);
+    long pw = sc(1, p[1], (long)"hello\n", 6);
+    put("pipe write=", 11); putnum(pw);
+    long prd = sc(0, p[0], (long)buf, 6);
+    put("pipe read=", 10); putnum(prd);
+    ok &= pr == 0 && pw == 6 && prd == 6;
     for (int i = 0; i < 6; i++) ok &= buf[i] == "hello\n"[i];
     put(ok ? "OK\n" : "MISMATCH\n", ok ? 3 : 9);
     sc(231, ok ? 0 : 1, 0, 0);
