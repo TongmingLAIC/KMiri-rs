@@ -3,13 +3,18 @@
 # what the user program does at the kernel boundary. It makes the system calls
 # of init.c (open -> write -> write to a closed fd -> lseek -> read, then a pipe
 # that it writes 6 bytes into and reads them back: a kernel built with
-# `cfg(ktest)` has 2-byte pipes, natively they hold 64 KiB), takes a
+# `cfg(ktest)` has 2-byte pipes, natively they hold 64 KiB, then mounts procfs
+# and reads /proc/cmdline, which holds the kernel command line of `cmdline`
+# below and a newline), takes a
 # page fault on its scratch page, and runs for a while in user mode, where a
 # timer interrupt arrives (the [[irq.inject]] below) and traps out of user mode.
 # The initramfs holds init.c built natively, which the kernel loads as its init
 # process; see `make asterinas-user`.
 page_table = true
 total_mem_size = 0x400_0000
+# The command line that `cargo osdk run` passes (OSDK.toml: kcmd_args, then
+# `--` and init_args), which the boot loader hands to the kernel.
+cmdline = "SHELL=/bin/sh LOGNAME=root HOME=/ USER=root PATH=/bin:/benchmark -- sh -l"
 
 [irq]
 enabled = true
@@ -116,6 +121,35 @@ expect = "6"
 [[user.step]]
 check = "$buf+0x100"
 data = "hello\n"
+
+[[user.step]]
+write = "$buf+0x140"
+data = "/proc\u0000proc\u0000/proc/cmdline\u0000"
+
+[[user.step]]   # mkdir("/proc", 0555): user space mounts procfs, as the init script of Asterinas' initramfs does
+nr = 83
+args = ["$buf+0x140", "0o555"]
+expect = "0"
+
+[[user.step]]   # mount("proc", "/proc", "proc", 0, NULL)
+nr = 165
+args = ["$buf+0x146", "$buf+0x140", "$buf+0x146", "0", "0"]
+expect = "0"
+
+[[user.step]]   # open("/proc/cmdline", O_RDONLY)
+nr = 2
+args = ["$buf+0x14b", "0", "0"]
+name = "cfd"
+expect = ">=0"
+
+[[user.step]]   # read(cfd, buf + 0x200, 0x100): the command line and a newline
+nr = 0
+args = ["$cfd", "$buf+0x200", "0x100"]
+expect = "74"
+
+[[user.step]]
+check = "$buf+0x200"
+data = "SHELL=/bin/sh LOGNAME=root HOME=/ USER=root PATH=/bin:/benchmark -- sh -l\n"
 
 [[user.step]]   # exit_group(0)
 nr = 231
