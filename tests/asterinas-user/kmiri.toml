@@ -1,7 +1,9 @@
 # The full Asterinas kernel (asterinas/kernel), one CPU, whose init process is
 # the [[user.step]] script below: KMiri interprets the kernel, and the script is
 # what the user program does at the kernel boundary. It makes the system calls
-# of init.c (open -> write -> write to a closed fd -> lseek -> read), takes a
+# of init.c (open -> write -> write to a closed fd -> lseek -> read, then a pipe
+# that it writes 6 bytes into and reads them back: a kernel built with
+# `cfg(ktest)` has 2-byte pipes, natively they hold 64 KiB), takes a
 # page fault on its scratch page, and runs for a while in user mode, where a
 # timer interrupt arrives (the [[irq.inject]] below) and traps out of user mode.
 # The initramfs holds init.c built natively, which the kernel loads as its init
@@ -82,6 +84,37 @@ expect = "6"
 
 [[user.step]]
 check = "$buf+0x80"
+data = "hello\n"
+
+[[user.step]]   # pipe2(fds, 0)
+nr = 293
+args = ["$buf+0xc0", "0"]
+expect = "0"
+
+[[user.step]]   # the read end
+load = "$buf+0xc0"
+size = 4
+name = "rfd"
+expect = ">=0"
+
+[[user.step]]   # the write end
+load = "$buf+0xc4"
+size = 4
+name = "wfd"
+expect = ">=0"
+
+[[user.step]]   # write(wfd, "hello\n", 6)
+nr = 1
+args = ["$wfd", "$buf+0x40", "6"]
+expect = "6"
+
+[[user.step]]   # read(rfd, buf + 0x100, 6)
+nr = 0
+args = ["$rfd", "$buf+0x100", "6"]
+expect = "6"
+
+[[user.step]]
+check = "$buf+0x100"
 data = "hello\n"
 
 [[user.step]]   # exit_group(0)
