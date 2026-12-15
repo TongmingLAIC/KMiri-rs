@@ -103,7 +103,7 @@ log() { echo "[$(date +%T)] $*" | tee -a "$OUT/summary"; }
 export TMPDIR=$OUT/tmp CARGO_INCREMENTAL=0 LC_COLLATE=C
 ulimit -c 0
 # Miri writes miri_debugger.log into its working directory, gigabytes per run.
-for d in "$K/kmiri" "$K/asterinas" "$K"/tests/* "$K/blueos"; do [ -d "$d" ] && ln -sf /dev/null "$d/miri_debugger.log"; done
+for d in "$K/kmiri" "$K/asterinas" "$K/asterinas/kernel" "$K"/tests/* "$K/blueos"; do [ -d "$d" ] && ln -sf /dev/null "$d/miri_debugger.log"; done
 for c in $KT_CRATES; do d=$K/asterinas/${c%%:*}; [ -d "$d" ] && ln -sf /dev/null "$d/miri_debugger.log"; done
 T0=$(date +%s)
 log "start $(git -C "$K" log --oneline -1) kmiri=$(git -C "$K/kmiri" rev-parse --short HEAD) parts=[$PARTS] J=$J mem=${FULL_TEST_SCOPE:-unlimited} prev=${PREV:-none}"
