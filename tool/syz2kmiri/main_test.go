@@ -46,9 +46,9 @@ func TestGolden(t *testing.T) {
 // which only its pseudo-calls send.)
 func TestUnsupported(t *testing.T) {
 	for prog, want := range map[string]string{
-		"syz_open_dev$tty1(0xc, 0x4, 0x1)\n":            "unsupported: the pseudo-call",
-		"close(0xffffffffffffffff) (fail_nth: 1)\n":     "unsupported: the call properties",
-		"close(0xffffffffffffffff) (async)\n":           "unsupported: the call properties",
+		"syz_open_dev$tty1(0xc, 0x4, 0x1)\n":        "unsupported: the pseudo-call",
+		"close(0xffffffffffffffff) (fail_nth: 1)\n": "unsupported: the call properties",
+		"close(0xffffffffffffffff) (async)\n":       "unsupported: the call properties",
 	} {
 		_, err := Convert([]byte(prog), false)
 		if err == nil || !strings.Contains(err.Error(), want) {

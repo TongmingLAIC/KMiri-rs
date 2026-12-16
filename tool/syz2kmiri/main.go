@@ -56,6 +56,9 @@ func main() {
 		text, dropped, err := FromSteps(data)
 		fmt.Fprintf(os.Stderr, "dropped: expect %v, check %v, run %v, written bytes %v\n", dropped.Expect, dropped.Check, dropped.Run, dropped.WriteBytes)
 		if err != nil {
+			if os.Getenv("SYZ2KMIRI_DEBUG") != "" {
+				os.Stdout.WriteString(text)
+			}
 			fail("%v: %v", flag.Arg(0), err)
 		}
 		os.Stdout.WriteString(text)
