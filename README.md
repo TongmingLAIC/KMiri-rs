@@ -63,6 +63,15 @@ kmiri exposes shim APIs that kernel code uses to synchronize its low-level opera
 
 These APIs are intentionally small: they give kmiri the events it needs to maintain a faithful memory and execution model without emulating a complete machine.
 
+### User Programs
+
+kmiri does not interpret user-mode instructions. Where a kernel returns to user mode, its port layer asks kmiri what the user program does next (`kern_miri_user_step`): a system call, a page fault of one of its memory accesses, or running for a while, during which interrupts arrive from user mode. The process, its file table and its address space stay the kernel's own objects. The user program is a file that `kmiri.toml` names (`[user] program = "..."`), in one of two formats:
+
+- `.syz`: a program in [syzkaller](https://github.com/google/syzkaller)'s text format, for kernels with Linux's system call ABI (Asterinas, DragonOS). kmiri converts it to steps with `tool/syz2kmiri` (set `KMIRI_SYZ2KMIRI`), which lowers it as syz-executor runs it, with syzkaller's own parser and descriptions. Use it for proofs of concept and for programs that come from syzkaller or other fuzzers.
+- `.toml`: steps (`[[step]]` tables): system calls whose arguments may refer to earlier results (`$fd`), reads and writes of user memory, `expect` and `check` that verify results and memory, and `run` for time spent in user mode. Use it where a program checks what the kernel returns (the ports of regression tests), where it computes in user mode, and for kernels without Linux's ABI (Tock).
+
+Steps inline in `kmiri.toml` (`[[user.step]]`) still work. `tests/asterinas-user` has the same program in both formats.
+
 ### What kmiri Checks
 
 kmiri keeps Miri's ordinary Rust UB checks and extends their reach into kernel execution:

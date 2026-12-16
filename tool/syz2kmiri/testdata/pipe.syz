@@ -1,0 +1,8 @@
+r0 = openat(0xffffffffffffff9c, &(0x7f0000000000)='./file0\x00', 0x42, 0x1ff)
+write(r0, &(0x7f0000000040)="68656c6c6f0a", 0x6)
+lseek(r0, 0x0, 0x0)
+read(r0, &(0x7f0000000080)=""/6, 0x6)
+pipe2(&(0x7f00000000c0)={<r1=>0xffffffffffffffff, <r2=>0xffffffffffffffff}, 0x0)
+write(r2, &(0x7f0000000100)="616263", 0x3)
+read(r1, &(0x7f0000000140)=""/3, 0x3)
+close(r1)

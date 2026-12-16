@@ -1,0 +1,83 @@
+# Converted by syz2kmiri from a syzkaller program (linux/amd64).
+# syzkaller's data area is at 0x200000000000, 0x1000000 bytes.
+
+# the data area of syz-executor
+[[step]]
+nr = 9
+args = ["0x1ffffffff000", "0x1000", "0x0", "0x32", "0xffffffffffffffff", "0x0"]
+
+# the data area of syz-executor
+[[step]]
+nr = 9
+args = ["0x200000000000", "0x1000000", "0x7", "0x32", "0xffffffffffffffff", "0x0"]
+
+# the data area of syz-executor
+[[step]]
+nr = 9
+args = ["0x200001000000", "0x1000", "0x0", "0x32", "0xffffffffffffffff", "0x0"]
+
+# r0 = openat(0xffffffffffffff9c, &(0x7f0000000000)='./file0\x00', 0x42, 0x1ff)
+[[step]]
+write = "0x200000000000"
+hex = "2e2f66696c653000"
+[[step]]
+nr = 257
+args = ["0xffffffffffffff9c", "0x200000000000", "0x42", "0x1ff"]
+name = "r0"
+default = "0xffffffffffffffff"
+
+# write(r0, &(0x7f0000000040)='hello\n', 0x6)
+[[step]]
+write = "0x200000000040"
+hex = "68656c6c6f0a"
+[[step]]
+nr = 1
+args = ["$r0", "0x200000000040", "0x6"]
+
+# lseek(r0, 0x0, 0x0)
+[[step]]
+nr = 8
+args = ["$r0", "0x0", "0x0"]
+
+# read(r0, &(0x7f0000000080)=""/6, 0x6)
+[[step]]
+nr = 0
+args = ["$r0", "0x200000000080", "0x6"]
+
+# pipe2(&(0x7f00000000c0)={<r1=>0xffffffffffffffff, <r2=>0xffffffffffffffff}, 0x0)
+[[step]]
+nr = 293
+args = ["0x2000000000c0", "0x0"]
+[[step]]
+load = "0x2000000000c0"
+size = 4
+name = "r1"
+default = "0xffffffffffffffff"
+[[step]]
+load = "0x2000000000c4"
+size = 4
+name = "r2"
+default = "0xffffffffffffffff"
+
+# write(r2, &(0x7f0000000100)='abc', 0x3)
+[[step]]
+write = "0x200000000100"
+hex = "616263"
+[[step]]
+nr = 1
+args = ["$r2", "0x200000000100", "0x3"]
+
+# read(r1, &(0x7f0000000140)=""/3, 0x3)
+[[step]]
+nr = 0
+args = ["$r1", "0x200000000140", "0x3"]
+
+# close(r1)
+[[step]]
+nr = 3
+args = ["$r1"]
+
+# The program's end: exit_group(0), as the C program of syz-prog2c.
+[[step]]
+nr = 231
+args = ["0"]
