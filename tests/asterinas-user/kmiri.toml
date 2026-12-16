@@ -1,6 +1,7 @@
 # The full Asterinas kernel (asterinas/kernel), one CPU, whose init process is
-# the [[user.step]] script below: KMiri interprets the kernel, and the script is
-# what the user program does at the kernel boundary. It makes the system calls
+# the steps of init.steps.toml (`[user] program` below): KMiri interprets the
+# kernel, and the script is what the user program does at the kernel boundary.
+# It makes the system calls
 # of init.c (open -> write -> write to a closed fd -> lseek -> read, then a pipe
 # that it writes 6 bytes into and reads them back: a kernel built with
 # `cfg(ktest)` has 2-byte pipes, natively they hold 64 KiB, then mounts procfs
@@ -45,112 +46,5 @@ port_base = 0x3f8
 [initrd]
 file = "initrd.cpio"
 
-[[user.step]]   # scratch memory
-nr = 9
-args = ["0", "0x1000", "3", "0x22", "-1", "0"]
-name = "buf"
-
-[[user.step]]
-write = "$buf"
-data = "/hello.txt\u0000"
-
-[[user.step]]
-write = "$buf+0x40"
-data = "hello\n"
-
-[[user.step]]   # open("/hello.txt", O_RDWR|O_CREAT, 0644)
-nr = 2
-args = ["$buf", "0o102", "0o644"]
-name = "fd"
-expect = ">=0"
-
-[[user.step]]   # write(fd, "hello\n", 6)
-nr = 1
-args = ["$fd", "$buf+0x40", "6"]
-expect = "6"
-
-[[user.step]]   # write to a closed fd
-nr = 1
-args = ["$fd+1", "$buf+0x40", "6"]
-expect = "-9"
-
-[[user.step]]   # the program computes for 30 ms: timer interrupts arrive in user mode
-run = "30000000"
-
-[[user.step]]   # lseek(fd, 0, SEEK_SET)
-nr = 8
-args = ["$fd", "0", "0"]
-expect = "0"
-
-[[user.step]]   # read(fd, buf + 0x80, 6)
-nr = 0
-args = ["$fd", "$buf+0x80", "6"]
-expect = "6"
-
-[[user.step]]
-check = "$buf+0x80"
-data = "hello\n"
-
-[[user.step]]   # pipe2(fds, 0)
-nr = 293
-args = ["$buf+0xc0", "0"]
-expect = "0"
-
-[[user.step]]   # the read end
-load = "$buf+0xc0"
-size = 4
-name = "rfd"
-expect = ">=0"
-
-[[user.step]]   # the write end
-load = "$buf+0xc4"
-size = 4
-name = "wfd"
-expect = ">=0"
-
-[[user.step]]   # write(wfd, "hello\n", 6)
-nr = 1
-args = ["$wfd", "$buf+0x40", "6"]
-expect = "6"
-
-[[user.step]]   # read(rfd, buf + 0x100, 6)
-nr = 0
-args = ["$rfd", "$buf+0x100", "6"]
-expect = "6"
-
-[[user.step]]
-check = "$buf+0x100"
-data = "hello\n"
-
-[[user.step]]
-write = "$buf+0x140"
-data = "/proc\u0000proc\u0000/proc/cmdline\u0000"
-
-[[user.step]]   # mkdir("/proc", 0555): user space mounts procfs, as the init script of Asterinas' initramfs does
-nr = 83
-args = ["$buf+0x140", "0o555"]
-expect = "0"
-
-[[user.step]]   # mount("proc", "/proc", "proc", 0, NULL)
-nr = 165
-args = ["$buf+0x146", "$buf+0x140", "$buf+0x146", "0", "0"]
-expect = "0"
-
-[[user.step]]   # open("/proc/cmdline", O_RDONLY)
-nr = 2
-args = ["$buf+0x14b", "0", "0"]
-name = "cfd"
-expect = ">=0"
-
-[[user.step]]   # read(cfd, buf + 0x200, 0x100): the command line and a newline
-nr = 0
-args = ["$cfd", "$buf+0x200", "0x100"]
-expect = "74"
-
-[[user.step]]
-check = "$buf+0x200"
-data = "SHELL=/bin/sh LOGNAME=root HOME=/ USER=root PATH=/bin:/benchmark -- sh -l\n"
-
-[[user.step]]   # exit_group(0)
-nr = 231
-args = ["0"]
+[user]
+program = "init.steps.toml"
