@@ -45,7 +45,7 @@ VIRTIO_MMIO = {"ui": ["virtio", "dma"], "ast": ["virtio-blk-microvm", "virtio-bl
                "dma-immutable-static", "dma-immutable-static-irq", "mmio-floating-bus"]}
 VIRTIO_PCI = {"ui": ["virtio", "pci", "msix", "dma"], "ast": ["virtio-blk-q35", "virtio-blk-q35-one-vector",
               "virtio-rng-q35", "virtio-console-q35",
-              "virtio-net-q35"], "kt": ["kernel/core/comps/pci", "kernel/core/comps/virtio",
+              "virtio-net-q35", "virtio-keyboard-q35"], "kt": ["kernel/core/comps/pci", "kernel/core/comps/virtio",
               "kernel/core/comps/nvme:2"]}
 
 
@@ -68,6 +68,7 @@ DEVICES = {
     "virtio_pci.rs": VIRTIO_PCI, "pci.rs": VIRTIO_PCI, "msix.rs": VIRTIO_PCI,
     "virtio_console.rs": union(VIRTIO_MMIO, VIRTIO_PCI),
     "virtio_net.rs": union(VIRTIO_MMIO, VIRTIO_PCI),
+    "virtio_input.rs": union(VIRTIO_MMIO, VIRTIO_PCI),
     "virtio_gpu.rs": {"ui": ["gpu"]},
     "pflash_cfi01.rs": {"ui": ["pflash"]},
     "pit.rs": {"ui": ["pit", "hpet", "halt"], "ast": ["pit-tsc-calibration"]},
