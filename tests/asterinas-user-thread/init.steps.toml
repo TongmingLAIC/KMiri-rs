@@ -1,0 +1,76 @@
+# The user program of kmiri.toml: a thread that talks to its parent only
+# through the kernel. The init process clones a thread (CLONE_VM | CLONE_THREAD,
+# with the thread id that the kernel clears at the thread's exit), which writes
+# into a pipe and exits; the parent reads from the pipe, then joins the thread:
+# it loads the thread id and, until the kernel has cleared it, waits on its
+# futex and loads it again.
+# init.c is the same program for a native run.
+
+[[step]]   # scratch memory
+nr = 9
+args = ["0", "0x2000", "3", "0x22", "-1", "0"]
+name = "buf"
+expect = ">0"
+[[step]]   # the thread's stack
+nr = 9
+args = ["0", "0x10000", "3", "0x22", "-1", "0"]
+name = "stk"
+expect = ">0"
+[[step]]
+write = "$buf+0x200"
+data = "ping"
+[[step]]   # pipe2
+nr = 293
+args = ["$buf+0x300", "0"]
+expect = "0"
+[[step]]
+load = "$buf+0x300"
+size = 4
+name = "rfd"
+expect = ">=0"
+[[step]]
+load = "$buf+0x304"
+size = 4
+name = "wfd"
+expect = ">=0"
+[[step]]   # clone(VM|FS|FILES|SIGHAND|THREAD|SYSVSEM|PARENT_SETTID|CHILD_CLEARTID, stack, &tid, &tid, 0)
+nr = 56
+args = ["0x350f00", "$stk+0x10000", "$buf+0x100", "$buf+0x100", "0"]
+name = "tid"
+child = "t"
+expect = ">0"
+[[step]]   # read: the thread writes into the pipe
+nr = 0
+args = ["$rfd", "$buf+0x400", "4"]
+expect = "4"
+[[step]]
+check = "$buf+0x400"
+data = "ping"
+[[step]]   # join: the kernel clears the thread id at the thread's exit
+label = "join"
+load = "$buf+0x100"
+size = 4
+name = "ct"
+expect = "0"
+else = "wait"
+[[step]]   # exit_group(0)
+nr = 231
+args = ["0"]
+[[step]]   # futex(&tid, FUTEX_WAIT, ct)
+label = "wait"
+nr = 202
+args = ["$buf+0x100", "0", "$ct", "0", "0", "0"]
+then = "join"
+[[child]]
+name = "t"
+[[child.step]]   # gettid
+nr = 186
+name = "me"
+expect = ">0"
+[[child.step]]   # write(wfd, \"ping\", 4)
+nr = 1
+args = ["$wfd", "$buf+0x200", "4"]
+expect = "4"
+[[child.step]]   # exit(0): the thread alone
+nr = 60
+args = ["0"]

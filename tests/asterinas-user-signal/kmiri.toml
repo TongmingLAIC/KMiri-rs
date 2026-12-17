@@ -1,0 +1,34 @@
+# The full Asterinas kernel (asterinas/kernel), one CPU, whose init process
+# has signal handlers: the steps of init.steps.toml (`[user] program` below),
+# whose `[[handler]]` tables are the handlers and the restorer that they return
+# to. The kernel delivers the signals as it does natively (it builds the signal
+# frame on the user stack and points the program counter at the handler);
+# KMiri sees the program arrive at the address of a handler and gives it the
+# steps of that handler. See `make asterinas-user-signal` and ../asterinas-user.
+page_table = true
+total_mem_size = 0x400_0000
+
+[irq]
+enabled = true
+# A periodic timer, as natively (Asterinas programs its APIC timer to 1000 Hz;
+# KMiri's TSC counts a nanosecond per basic block).
+tick_interval_basic_blocks = 1_000_000
+inject_at_basic_blocks = []
+random_injection_rate = 0.0
+random_seed = 0
+trace = false
+
+[ioapic]
+
+[acpi]
+
+[[uart16550]]
+port_base = 0x3f8
+
+[tlb]
+
+[initrd]
+file = "initrd.cpio"
+
+[user]
+program = "init.steps.toml"
