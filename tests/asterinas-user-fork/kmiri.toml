@@ -1,0 +1,34 @@
+# The full Asterinas kernel (asterinas/kernel), one CPU, whose init process
+# forks: the steps of init.steps.toml (`[user] program` below), in which the
+# step of the fork names the steps of the child. The kernel forks as it does
+# natively (it clones the parent's user context for the child); KMiri sees
+# the child arrive with the parent's program counter and the result 0, and
+# gives it the child's steps. See `make asterinas-user-fork` and
+# ../asterinas-user.
+page_table = true
+total_mem_size = 0x400_0000
+
+[irq]
+enabled = true
+# A periodic timer, as natively (Asterinas programs its APIC timer to 1000 Hz;
+# KMiri's TSC counts a nanosecond per basic block).
+tick_interval_basic_blocks = 1_000_000
+inject_at_basic_blocks = []
+random_injection_rate = 0.0
+random_seed = 0
+trace = false
+
+[ioapic]
+
+[acpi]
+
+[[uart16550]]
+port_base = 0x3f8
+
+[tlb]
+
+[initrd]
+file = "initrd.cpio"
+
+[user]
+program = "init.steps.toml"

@@ -1,0 +1,85 @@
+# The user program of kmiri.toml: the init process forks. The parent makes a
+# pipe and forks; the child (`[[child]]` below, named by the step of the fork)
+# writes to its copy of the parent's memory, which is a copy-on-write fault,
+# sends those bytes through the pipe and exits with code 3; the parent reads
+# them, sees that its own memory did not change, and waits for the child.
+# init.c is the same program for a native run.
+
+[[step]]   # scratch memory
+nr = 9
+args = ["0", "0x1000", "3", "0x22", "-1", "0"]
+name = "buf"
+
+[[step]]   # pipe2(fds, 0)
+nr = 293
+args = ["$buf", "0"]
+expect = "0"
+
+[[step]]
+load = "$buf"
+size = 4
+name = "rfd"
+expect = ">=0"
+
+[[step]]
+load = "$buf+4"
+size = 4
+name = "wfd"
+expect = ">=0"
+
+[[step]]   # fork(): the child takes the steps of `worker`
+nr = 57
+name = "pid"
+child = "worker"
+expect = ">0"
+
+[[step]]   # read(rfd, buf + 0x100, 5): blocks until the child has written
+nr = 0
+args = ["$rfd", "$buf+0x100", "5"]
+expect = "5"
+
+[[step]]
+check = "$buf+0x100"
+data = "child"
+
+[[step]]   # the child wrote to its own copy of this page
+check = "$buf+0x60"
+hex = "0000000000"
+
+[[step]]   # wait4(pid, &status, 0, 0)
+nr = 61
+args = ["$pid", "$buf+0x200", "0", "0"]
+expect = "$pid"
+
+[[step]]   # WIFEXITED and WEXITSTATUS == 3
+check = "$buf+0x200"
+hex = "00030000"
+
+[[step]]   # exit_group(0)
+nr = 231
+args = ["0"]
+
+[[child]]
+name = "worker"
+
+[[child.step]]   # the values are those of the parent at the fork, but the fork returned 0 here
+check = "$buf+0x300"
+value = "$pid"
+size = 8
+
+[[child.step]]   # a write to the page it shares with the parent: copy-on-write
+write = "$buf+0x60"
+data = "child"
+
+[[child.step]]   # write(wfd, buf + 0x60, 5)
+nr = 1
+args = ["$wfd", "$buf+0x60", "5"]
+expect = "5"
+
+[[child.step]]   # getppid(): 1, the init process
+nr = 110
+expect = "1"
+
+[[child.step]]   # exit_group(3)
+nr = 231
+args = ["3"]
