@@ -1,0 +1,34 @@
+# The full Asterinas kernel (asterinas/kernel), one CPU, whose init process
+# forks a child that replaces itself with another program (`execve`). The
+# initramfs holds both binaries (init.c, worker.c). `[user] program` lists the
+# steps of both: the first is the program the kernel starts first, init; the
+# second is the program whose binary starts at `entry`, the entry point of
+# /worker, where the kernel resumes the process after it has loaded the
+# binary. See `make asterinas-user-exec` and ../asterinas-user-fork.
+page_table = true
+total_mem_size = 0x400_0000
+
+[irq]
+enabled = true
+# A periodic timer, as natively (Asterinas programs its APIC timer to 1000 Hz;
+# KMiri's TSC counts a nanosecond per basic block).
+tick_interval_basic_blocks = 1_000_000
+inject_at_basic_blocks = []
+random_injection_rate = 0.0
+random_seed = 0
+trace = false
+
+[ioapic]
+
+[acpi]
+
+[[uart16550]]
+port_base = 0x3f8
+
+[tlb]
+
+[initrd]
+file = "initrd.cpio"
+
+[user]
+program = ["init.steps.toml", { file = "worker.steps.toml", entry = 0x801000 }]

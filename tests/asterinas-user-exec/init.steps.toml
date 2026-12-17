@@ -1,0 +1,45 @@
+# The user program of the init process (kmiri.toml): it forks, and the child
+# replaces itself with /worker (`execve`). The kernel loads that binary and
+# resumes the process at its entry point, where KMiri gives it the steps of
+# worker.steps.toml, the program that kmiri.toml lists with that entry. The
+# parent waits for it. init.c is the same program for a native run.
+
+[[step]]   # scratch memory
+nr = 9
+args = ["0", "0x1000", "3", "0x22", "-1", "0"]
+name = "buf"
+
+[[step]]
+write = "$buf"
+data = "/worker\u0000"
+
+[[step]]   # argv = { "/worker", NULL }; the page is zero beyond
+write = "$buf+0x40"
+value = "$buf"
+size = 8
+
+[[step]]   # fork(): the child takes the steps of `execer`
+nr = 57
+name = "pid"
+child = "execer"
+expect = ">0"
+
+[[step]]   # wait4(pid, &status, 0, 0)
+nr = 61
+args = ["$pid", "$buf+0x200", "0", "0"]
+expect = "$pid"
+
+[[step]]   # WIFEXITED and WEXITSTATUS == 7: the worker's exit code
+check = "$buf+0x200"
+hex = "00070000"
+
+[[step]]   # exit_group(0)
+nr = 231
+args = ["0"]
+
+[[child]]
+name = "execer"
+
+[[child.step]]   # execve("/worker", argv, envp): it does not return
+nr = 59
+args = ["$buf", "$buf+0x40", "$buf+0x48"]

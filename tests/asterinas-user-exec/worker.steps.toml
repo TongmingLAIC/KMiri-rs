@@ -1,0 +1,25 @@
+# The user program of /worker (worker.c): what the process does after the
+# `execve` of init.steps.toml. Nothing of the program before is left: no
+# `$name` of init's steps, and new memory.
+
+[[step]]   # scratch memory
+nr = 9
+args = ["0", "0x1000", "3", "0x22", "-1", "0"]
+name = "buf"
+
+[[step]]
+write = "$buf"
+data = "worker: runs\n"
+
+[[step]]   # write(1, buf, 13): the standard output is the one init had
+nr = 1
+args = ["1", "$buf", "13"]
+expect = "13"
+
+[[step]]   # getpid(): the pid of the forked child, not init's
+nr = 39
+expect = ">1"
+
+[[step]]   # exit_group(7)
+nr = 231
+args = ["7"]

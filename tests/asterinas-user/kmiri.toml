@@ -30,7 +30,7 @@ trace = true
 # and `UserContext::execute` handles it with `PrivilegeLevel::User`.
 [[irq.inject]]
 function = "ostd::arch::trap::RawUserContext::run"
-block = 11
+block = 14
 statement = 0
 occurrence = 1
 
