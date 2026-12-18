@@ -49,3 +49,31 @@ cmd = '''cargo build -q --release --target riscv64imac-unknown-none-elf && bash 
 [suite.kmiri]
 warmup = true
 cmd = '''ln -sf /dev/null miri_debugger.log; MIRI_SYSROOT=$(rustc --print sysroot) MIRIFLAGS="-Zkmiri-toml=$PWD/kmiri.toml -Zmiri-permissive-provenance" cargo miri run -q --release --target riscv64imac-unknown-none-elf'''
+
+[[suite]]
+kernel = "blueos"
+name = "unittests"
+what = "the kernel unit tests of BlueOS (kernel_unittest), in one kernel"
+cwd = "blueos"
+
+[suite.native]
+# BlueOS's development image (its own Rust toolchain, gn, ninja and QEMU):
+# the image's environment, not the host's (gnrt checks that the environment
+# is the one it synced in). A failed test panics the kernel ("Oops:").
+image = "ghcr.io/vivoblueos/kernel:latest"
+host_toolchain = false
+warmup = true
+passed_line = '^\[       OK \]'
+failed_line = '^Oops: '
+cmd = '''bash $PERF_ROOT/eval/perf/blueos-native.sh'''
+
+[suite.kmiri]
+# As the repository runs the unit-test kernel (blueos/run.sh test, its
+# default flags): the kmiri board's configuration, which has fewer unit
+# tests than qemu_riscv64 (the passed columns show both counts). KMiri stops
+# the kernel at an operation it does not support, a failure here; the tests
+# after it do not run (passed shows how far the kernel got).
+warmup = true
+passed_line = '^\[       OK \]'
+failed_line = '^(Oops: |error: (Undefined Behavior|unsupported operation))'
+cmd = '''bash run.sh build >$PERF_RUN/build.log 2>&1 || exit 3; s=$(date +%s.%N); rc=0; bash run.sh test 3000 || rc=$?; echo "PERF-SECS $(awk "BEGIN{print $(date +%s.%N) - $s}")"; exit $rc'''

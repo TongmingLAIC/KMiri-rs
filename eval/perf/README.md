@@ -24,14 +24,11 @@ copy:
     docker run --rm asterinas/dev:0.19.0-20261012 tar -C /root/ovmf -c release | tar -x -C DIR
     export PERF_OVMF_DIR=DIR/release      # PERF_* variables reach the container
 
-The time from start to verdict of each PoC of the corpus is in the corpus
-run's summary (`tool/corpus.py dist OUT`, eval/corpus/README.md).
-
 | kernel | batch | native | KMiri |
 |---|---|---|---|
 | asterinas | the ktests of OSTD (`asterinas/ostd`) | `cargo osdk test`, one kernel | `tool/ktest-sweep.py`, as the regression runs them (a new kernel after a test that stops KMiri) |
 | tock | the kernel tests of the KMiri test board (SHA-256, HMAC-SHA256, SipHash-2-4) | the board on `qemu-system-riscv64`, as `native.py` starts it | `cargo miri run` on the board |
+| blueos | the kernel unit tests (`kernel_unittest`) | `ninja kernel/kernel:run_unittest` for `qemu_riscv64` in the BlueOS image (`blueos-native.sh`, in its own worktree) | `blueos/run.sh test` (the `kmiri` board, which has fewer unit tests) |
 
-BlueOS and DragonOS have no batch yet: their native builds need the kernels'
-own toolchains (BlueOS's in the `zjpzjp/blueos` image, DragonOS's dev
-environment), not in the Asterinas image.
+DragonOS has no batch yet: its native build needs its own development
+environment, not in these images.

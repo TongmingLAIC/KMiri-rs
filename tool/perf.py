@@ -41,11 +41,13 @@ def suites():
     return tomllib.loads(SUITES.read_text(encoding="utf-8"))["suite"]
 
 
-def docker_prefix(image):
+def docker_prefix(image, host_toolchain=True):
     """Run in `image` as this user, with the repository and the toolchain's
-    directories (and PERF_MOUNTS, colon-separated) at the same paths."""
+    directories (and PERF_MOUNTS, colon-separated) at the same paths. Without
+    host_toolchain the image keeps its own toolchain and environment: only
+    the repository, PERF_MOUNTS and the PERF_* variables come in."""
     mounts = {str(ROOT)}
-    for v in ("RUSTUP_HOME", "CARGO_HOME"):
+    for v in ("RUSTUP_HOME", "CARGO_HOME") if host_toolchain else ():
         if os.environ.get(v):
             mounts.add(os.path.realpath(os.environ[v]))
     mounts.update(m for m in os.environ.get("PERF_MOUNTS", "").split(":") if m)
@@ -55,7 +57,7 @@ def docker_prefix(image):
     for m in sorted(mounts):
         cmd += ["-v", f"{m}:{m}"]
     for v in sorted(os.environ):
-        if v in ("RUSTUP_HOME", "CARGO_HOME", "PATH", "HOME") or v.startswith("PERF_"):
+        if (host_toolchain and v in ("RUSTUP_HOME", "CARGO_HOME", "PATH", "HOME")) or v.startswith("PERF_"):
             cmd += ["-e", v]
     return cmd + [image]
 
@@ -64,7 +66,7 @@ def run_one(s, mode, m, log, a):
     cwd = ROOT / s.get("cwd", ".")
     cmd = ["bash", "-c", m["cmd"]]
     if m.get("image"):
-        cmd = docker_prefix(m["image"]) + ["bash", "-c", f"cd {cwd} && {m['cmd']}"]
+        cmd = docker_prefix(m["image"], m.get("host_toolchain", True)) + ["bash", "-c", f"cd {cwd} && {m['cmd']}"]
     if a.mem_max:
         cmd = ["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={a.mem_max}",
                "-p", "MemorySwapMax=0"] + cmd
