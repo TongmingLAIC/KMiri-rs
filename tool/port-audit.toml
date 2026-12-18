@@ -1,0 +1,280 @@
+# Configuration of tool/port-audit.py: the kernels, their upstream base, how
+# their changed files group, and the rules that classify each `cfg(miri)` the
+# fork added outside its arch layer.
+#
+# A kernel:
+#   path       the submodule
+#   base       the upstream commit the fork is based on (merge base); --fetch
+#              recomputes it from `upstream` / `upstream_branch`
+#   markers    regexes: a cfg(...) / cfg_attr(...) / cfg!(...) / Cargo target
+#              table naming one of them is a KMiri marker
+#   groups     [glob(s), group], first match wins, default "code". Groups:
+#              arch (the arch layer), entry (board/entry crates and KMiri
+#              configs), build, docs, tests, ignore
+#
+# A rule ([[rule]], first match wins): kernel, path (glob or list), optional
+# `match` (regex searched in the marker line and the 11 lines after it),
+# class (switch / hook / cut / test), id, why. The rules name the kernel's own
+# functions and files, not KMiri primitives, except where the kernel itself
+# calls a primitive outside its arch layer (Asterinas); when the primitives
+# are renamed such a rule stops matching and the site shows as unclassified,
+# so the table never silently changes.
+
+[kernel.asterinas]
+path = "asterinas"
+upstream = "https://github.com/asterinas/asterinas.git"
+upstream_branch = "main"
+base = "7fecb4ffabc72d0767277a9ffb66168bc512034c"
+markers = ['\bmiri\b', 'kmiri']
+groups = [
+  ["ostd/src/arch/miri/*", "arch"],
+  [["osdk/deps/test-kernel/*", "ostd/src/mm/test.rs", "ostd/src/mm/page_table/test.rs"], "tests"],
+  [["osdk/*", "Makefile", "tools/*", ".vscode/*", "*Cargo.toml", "*Cargo.lock", "*kmiri.toml"], "build"],
+  [["*.md"], "docs"],
+]
+
+[kernel.dragonos]
+path = "DragonOS"
+upstream = "https://github.com/DragonOS-Community/DragonOS.git"
+upstream_branch = "master"
+base = "7cf5dd0838938cfcc8e8013d11261926846071c6"
+markers = ['\bmiri\b', 'kmiri']
+groups = [
+  ["kernel/src/arch/kmiri/*", "arch"],
+  [["tools/kmiri/kmiri_main.rs", "tools/kmiri/*.toml", "tools/kmiri/init.c"], "entry"],
+  [["*.md"], "docs"],
+  [["tools/*", "*Cargo.toml", "*Cargo.lock", "*.json"], "build"],
+]
+
+[kernel.tock]
+path = "tock"
+upstream = "https://github.com/tock/tock.git"
+upstream_branch = "master"
+base = "327a02254160b814aca1004b1a13d9ad9b8a48f8"
+markers = ['\bmiri\b', 'kmiri']
+groups = [
+  [["arch/kmiri/*", "arch/riscv/*"], "arch"],
+  [["*.md"], "docs"],
+  [["boards/*-kmiri/script/*", "boards/*-kmiri/ci/*", "boards/*-kmiri/src/test/*", "boards/*-kmiri/capsules/*"], "tests"],
+  [["boards/*-kmiri/*"], "entry"],
+  [["*Cargo.toml", "*Cargo.lock"], "build"],
+]
+
+[kernel.blueos]
+path = "blueos/kernel"
+upstream = "https://github.com/vivoblueos/kernel.git"
+upstream_branch = "main"
+base = "300b6c6465afb545c1a2951c419e6aa3c388c844"
+markers = ['\bmiri\b', 'kmiri']
+groups = [
+  ["kernel/kernel/src/arch/kmiri/*", "arch"],
+  [["kernel/kernel/src/boards/kmiri/*", "kernel/kconfig/config/kmiri/*"], "entry"],
+  [["build/*", "external/*", "*BUILD.gn", "*.gni"], "build"],
+  [["*.md"], "docs"],
+]
+
+# ---------------------------------------------------------------- Asterinas
+[[rule]]
+kernel = "asterinas"
+path = "ostd/src/lib.rs"
+match = 'path\s*=\s*"arch/'
+class = "switch"
+id = "A-arch"
+why = "按 cfg(miri) 选 arch/miri 目录"
+
+[[rule]]
+kernel = "asterinas"
+path = "ostd/src/lib.rs"
+match = 'macro_rules!|miri_print|record_time'
+class = "test"
+id = "A-print"
+why = "调试打印、计时宏"
+
+[[rule]]
+kernel = "asterinas"
+path = "ostd/src/lib.rs"
+class = "cut"
+id = "A-init"
+why = "初始化顺序：串口提前初始化、TDX 分支、FFI 初始化函数段不跑"
+
+[[rule]]
+kernel = "asterinas"
+path = "ostd/libs/ostd-macros/src/lib.rs"
+match = 'panic'
+class = "test"
+id = "A-ktest-panic"
+why = "ktest 的 panic 处理"
+
+[[rule]]
+kernel = "asterinas"
+path = "ostd/libs/ostd-macros/src/lib.rs"
+class = "switch"
+id = "A-main"
+why = "内核入口宏在 KMiri 下展开成解释器调用的入口"
+
+[[rule]]
+kernel = "asterinas"
+path = "ostd/libs/ostd-test/src/lib.rs"
+class = "test"
+id = "A-ktest-list"
+why = "ktest 列表按段名读取（不靠链接器段起止符号）"
+
+[[rule]]
+kernel = "asterinas"
+path = "ostd/src/boot/mod.rs"
+class = "switch"
+id = "A-start"
+why = "原生入口 start_kernel 在 KMiri 下由 arch/miri 的启动代替"
+
+[[rule]]
+kernel = "asterinas"
+path = ["ostd/src/cpu/local/*.rs", "ostd/src/mm/page_table/node/mod.rs", "ostd/src/mm/page_table/boot_pt.rs", "ostd/src/mm/frame/allocator.rs"]
+match = 'retype|alloc_pages'
+class = "hook"
+id = "A-page"
+why = "页帧分配/改类型通知"
+
+[[rule]]
+kernel = "asterinas"
+path = ["ostd/src/mm/frame/meta.rs", "ostd/src/mm/heap/mod.rs", "ostd/src/mm/heap/slab.rs"]
+class = "hook"
+id = "A-meta-heap"
+why = "页帧认领/归还、堆对象生死、slab 页改类型通知"
+
+[[rule]]
+kernel = "asterinas"
+path = ["ostd/src/mm/frame/allocator.rs", "ostd/src/mm/page_table/boot_pt.rs", "ostd/src/mm/io/copy.rs", "ostd/src/cpu/local/mod.rs"]
+class = "cut"
+id = "A-memop"
+why = "清零/拷贝改走解释器的整块内存操作"
+
+[[rule]]
+kernel = "asterinas"
+path = "ostd/src/mm/heap/slot_list.rs"
+class = "cut"
+id = "A-prov"
+why = "空闲链表指针改用暴露来源"
+
+[[rule]]
+kernel = "asterinas"
+path = ["ostd/src/io/io_mem/mod.rs", "ostd/src/mm/dma/util.rs", "ostd/src/console/mod.rs"]
+class = "cut"
+id = "A-tdx"
+why = "TDX/IOMMU 分支关闭、控制台改走解释器打印"
+
+[[rule]]
+kernel = "asterinas"
+path = "ostd/src/io/io_port/allocator.rs"
+match = 'ktest|reserve_io_port_range'
+class = "test"
+id = "A-ioport-test"
+why = "保留端口区间的 ktest"
+
+[[rule]]
+kernel = "asterinas"
+path = ["ostd/src/io/io_port/allocator.rs", "ostd/src/mm/fault/ex_table.rs"]
+class = "cut"
+id = "A-section"
+why = "链接器段（敏感 I/O 端口、异常表）按段名读取"
+
+[[rule]]
+kernel = "asterinas"
+path = "ostd/src/panic.rs"
+class = "test"
+id = "A-panic"
+why = "测试内核的 panic 处理"
+
+[[rule]]
+kernel = "asterinas"
+path = "ostd/src/power.rs"
+class = "cut"
+id = "A-power"
+why = "关机/停机改为结束解释"
+
+[[rule]]
+kernel = "asterinas"
+path = "ostd/src/task/*"
+class = "cut"
+id = "A-task"
+why = "任务创建/切换/退出改走解释器线程（在 arch 外；W3 计划移回 arch 层）"
+
+[[rule]]
+kernel = "asterinas"
+path = "kernel/comps/virtio/*"
+class = "cut"
+id = "A-virtio"
+why = "virtio-mmio 总线初始化跳过"
+
+# ---------------------------------------------------------------- DragonOS
+[[rule]]
+kernel = "dragonos"
+path = ["kernel/src/arch/mod.rs", "kernel/src/lib.rs"]
+class = "switch"
+id = "D-arch"
+why = "按 cfg(miri) 用 arch/kmiri 代替 arch/x86_64；KMiri 入口 kmiri_entry"
+
+[[rule]]
+kernel = "dragonos"
+path = ["kernel/src/mm/allocator/*", "kernel/src/mm/vmalloc.rs", "kernel/src/mm/vmalloc/*"]
+class = "hook"
+id = "D-alloc"
+why = "页/对象/虚拟连续映射的生死通知（含自测里构造分配器时的钩子字段）"
+
+[[rule]]
+kernel = "dragonos"
+path = ["kernel/src/libs/futex/futex.rs", "kernel/src/process/idle.rs", "kernel/src/process/ptrace/operation.rs", "kernel/src/smp/init.rs", "kernel/crates/static-keys/*"]
+class = "cut"
+id = "D-asm"
+why = "arch 外的内联汇编（futex 用户访问、读 rsp、hlt、static key）改调 arch 层或普通代码"
+
+[[rule]]
+kernel = "dragonos"
+path = "kernel/src/process/kstack.rs"
+class = "cut"
+id = "D-kstack"
+why = "内核栈加大（解释器里每个局部变量各占一块分配）"
+
+# ---------------------------------------------------------------- Tock
+[[rule]]
+kernel = "tock"
+path = "kernel/src/object_notify.rs"
+class = "hook"
+id = "T-notify"
+why = "grant 区域切出对象的生死通知（原生为空操作）"
+
+[[rule]]
+kernel = "tock"
+path = "kernel/src/utilities/static_ref.rs"
+class = "cut"
+id = "T-staticref"
+why = "StaticRef 解引用改用暴露来源"
+
+[[rule]]
+kernel = "tock"
+path = "boards/*-kmiri/*"
+match = 'miri_start|kmiri\s*='
+class = "switch"
+id = "T-entry"
+why = "KMiri 板子的入口与依赖"
+
+[[rule]]
+kernel = "tock"
+path = "boards/*-kmiri/*"
+class = "test"
+id = "T-standin"
+why = "没有步骤文件时代替用户进程的桩、测试内核的用例表"
+
+# ---------------------------------------------------------------- BlueOS
+[[rule]]
+kernel = "blueos"
+path = "kernel/kernel/src/arch/mod.rs"
+class = "switch"
+id = "B-arch"
+why = "按板子 kmiri 选 arch/kmiri"
+
+[[rule]]
+kernel = "blueos"
+path = "kernel/kernel/src/allocator/*"
+class = "hook"
+id = "B-alloc"
+why = "分配器入口的对象生死通知（原生为空操作）"
