@@ -5,7 +5,7 @@
 //! every CPU to switch tasks. KMiri must report nothing.
 //!
 //! The AP tasks never end, like the idle loops of a kernel: the program ends
-//! when `kernel_main` returns, which powers the machine off.
+//! when the task that drives the test powers the machine off.
 
 #![no_std]
 #![deny(unsafe_code)]
@@ -20,6 +20,7 @@ use core::sync::atomic::{AtomicBool, Ordering::SeqCst};
 
 use ostd::{
     cpu::num_cpus,
+    power::{ExitCode, poweroff},
     sync::{Rcu, SpinLock},
     task::{Task, TaskOptions},
 };
@@ -31,7 +32,6 @@ static RAN: [AtomicBool; NUM_CPUS] = [const { AtomicBool::new(false) }; NUM_CPUS
 static COUNT: SpinLock<usize> = SpinLock::new(0);
 static RECLAIMED: AtomicBool = AtomicBool::new(false);
 static STOP: AtomicBool = AtomicBool::new(false);
-static DRIVER_DONE: AtomicBool = AtomicBool::new(false);
 
 struct Payload(u64);
 
@@ -70,7 +70,7 @@ fn wait_until(what: &str, cond: impl Fn() -> bool) {
     panic!("timed out waiting until {what}");
 }
 
-#[ostd::ktest::miri_main]
+#[ostd::main]
 fn kernel_main() {
     assert_eq!(num_cpus(), NUM_CPUS);
     pin_sched::install(ap_entry);
@@ -94,12 +94,8 @@ fn kernel_main() {
         STOP.store(true, SeqCst);
         assert!(*COUNT.lock() >= NUM_CPUS - 1);
         ostd::miri_println!("smp-ap-tasks: ok, count = {}", *COUNT.lock());
-        DRIVER_DONE.store(true, SeqCst);
+        poweroff(ExitCode::Success);
     })
     .spawn()
     .unwrap();
-
-    while !DRIVER_DONE.load(SeqCst) {
-        Task::yield_now();
-    }
 }

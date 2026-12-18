@@ -36,7 +36,7 @@ fn ap_entry() {
     .unwrap();
 }
 
-#[ostd::ktest::miri_main]
+#[ostd::main]
 fn kernel_main() {
     assert_eq!(num_cpus(), NUM_CPUS);
     pin_sched::install(ap_entry);
