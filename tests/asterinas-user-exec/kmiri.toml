@@ -32,3 +32,14 @@ file = "initrd.cpio"
 
 [user]
 program = ["init.steps.toml", { file = "worker.steps.toml", entry = 0x801000 }]
+
+# What the linker script collects into arrays, between a start and an end symbol.
+[[link_section]]
+name = ".sensitive_io_ports"
+start = "__sensitive_io_ports_start"
+end = "__sensitive_io_ports_end"
+
+[[link_section]]
+name = ".ex_table"
+start = "__ex_table"
+end = "__ex_table_end"
