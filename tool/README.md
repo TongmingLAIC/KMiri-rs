@@ -80,3 +80,31 @@ script for all options.
 The sweep covers every way a single interrupt can fall into the function on
 the path the program takes. It says nothing about other paths or about two
 interrupts.
+
+# What does a port change outside the arch layer?
+
+`tool/port-audit.py` compares each kernel fork (the submodule as checked out)
+with the upstream commit it is based on (`tool/port-audit.toml`) and prints
+the port table: the arch layer's files and lines, the entry/board crates,
+and every `cfg(miri)` the fork added outside the arch layer, each put into
+one of four classes by the rules in the same file:
+
+- switch: the arch layer or the KMiri entry is selected here;
+- hook: a bookkeeping notification at an allocator or DMA boundary (a no-op
+  natively);
+- cut: a hardware cut or a logic change;
+- test: tests and debugging aids.
+
+```bash
+git submodule update --init asterinas DragonOS tock blueos/kernel
+tool/port-audit.py --md OUT.md --tsv OUT.tsv   # table on stdout, sites in OUT
+tool/port-audit.py --kernel tock --fetch       # base = merge base with upstream
+```
+
+A site no rule covers is reported as unclassified and the script exits with
+status 1: add a rule (with the reason) to `tool/port-audit.toml`. Changed
+code outside the arch layer in a hunk without any marker is counted as
+unconditional (it changes the native build too). Not counted: native arch
+files an arch layer reuses through `#[path]` (Asterinas's `arch/miri` reuses
+x86 files), since they are unchanged. A shallow submodule lacks the upstream
+base; `--fetch` gets it.
