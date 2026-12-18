@@ -1,0 +1,207 @@
+# The user program of kmiri.toml: signal handlers. The init process installs
+# two handlers (SA_SIGINFO | SA_RESTART, with a restorer that calls
+# rt_sigreturn). It sends itself SIGUSR1, whose handler the kernel calls before
+# kill returns; it forks a child that sends it SIGUSR2 while it blocks in a
+# read, whose handler the kernel calls in the middle of that read and then
+# restarts the read; each handler checks its siginfo and returns, to the
+# restorer. Then it forks a child that waits on a futex in a page they share
+# and wakes it, trying again after a nap until the wake reaches it.
+# init.c is the same program for a native run.
+
+[[step]]   # scratch memory
+nr = 9
+args = ["0", "0x2000", "3", "0x22", "-1", "0"]
+name = "buf"
+expect = ">0"
+[[step]]   # the naps: 1 ms and 20 ms
+write = "$buf+0x508"
+value = "1000000"
+size = 8
+[[step]]
+write = "$buf+0x518"
+value = "20000000"
+size = 8
+[[step]]
+write = "$buf+0x520"
+data = "z"
+[[step]]   # struct sigaction for SIGUSR1: SA_SIGINFO | SA_RESTORER | SA_RESTART
+write = "$buf"
+value = "@on_usr1"
+size = 8
+[[step]]
+write = "$buf+8"
+value = "0x14000004"
+size = 8
+[[step]]
+write = "$buf+16"
+value = "@restorer"
+size = 8
+[[step]]
+write = "$buf+24"
+value = "0"
+size = 8
+[[step]]   # rt_sigaction(SIGUSR1)
+nr = 13
+args = ["10", "$buf", "0", "8"]
+expect = "0"
+[[step]]
+write = "$buf"
+value = "@on_usr2"
+size = 8
+[[step]]   # rt_sigaction(SIGUSR2)
+nr = 13
+args = ["12", "$buf", "0", "8"]
+expect = "0"
+[[step]]   # getpid
+nr = 39
+name = "pid"
+expect = ">0"
+[[step]]   # kill(self, SIGUSR1): the handler runs before kill returns
+nr = 62
+args = ["$pid", "10"]
+expect = "0"
+[[step]]
+check = "$buf+0x100"
+data = "usr1"
+[[step]]   # pipe2
+nr = 293
+args = ["$buf+0x200", "0"]
+expect = "0"
+[[step]]
+load = "$buf+0x200"
+size = 4
+name = "rfd"
+expect = ">=0"
+[[step]]
+load = "$buf+0x204"
+size = 4
+name = "wfd"
+expect = ">=0"
+[[step]]   # fork: the child sends SIGUSR2, then a byte
+nr = 57
+name = "child"
+child = "sender"
+expect = ">0"
+[[step]]   # read blocks; SIGUSR2 interrupts it, the handler runs, and the kernel restarts it (SA_RESTART)
+nr = 0
+args = ["$rfd", "$buf+0x300", "1"]
+expect = "1"
+[[step]]
+check = "$buf+0x300"
+data = "z"
+[[step]]
+check = "$buf+0x180"
+data = "usr2"
+[[step]]   # wait4(child)
+nr = 61
+args = ["$child", "$buf+0x400", "0", "0"]
+expect = "$child"
+[[step]]
+load = "$buf+0x400"
+size = 4
+name = "st"
+expect = "0"
+[[step]]   # a shared page, and a child that waits on a futex in it
+nr = 9
+args = ["0", "0x1000", "3", "0x21", "-1", "0"]
+name = "shm"
+expect = ">0"
+[[step]]
+write = "$shm"
+value = "0"
+size = 4
+[[step]]   # fork
+nr = 57
+name = "waiter"
+child = "waiter"
+expect = ">0"
+[[step]]   # futex(shm, FUTEX_WAKE, 1) until it wakes the child, with a nap between tries
+label = "wake"
+nr = 202
+args = ["$shm", "1", "1", "0", "0", "0"]
+expect = "1"
+else = "nap"
+[[step]]   # wait4(waiter)
+nr = 61
+args = ["$waiter", "$buf+0x400", "0", "0"]
+expect = "$waiter"
+[[step]]
+load = "$buf+0x400"
+size = 4
+name = "st2"
+expect = "0x500"
+[[step]]   # exit_group(0)
+nr = 231
+args = ["0"]
+[[step]]   # nanosleep(1 ms)
+label = "nap"
+nr = 35
+args = ["$buf+0x500", "0"]
+expect = "0"
+then = "wake"
+[[child]]
+name = "sender"
+[[child.step]]   # nanosleep(20 ms): the parent blocks in read meanwhile
+nr = 35
+args = ["$buf+0x510", "0"]
+expect = "0"
+[[child.step]]   # kill(parent, SIGUSR2)
+nr = 62
+args = ["$pid", "12"]
+expect = "0"
+[[child.step]]   # write(wfd, \"z\", 1)
+nr = 1
+args = ["$wfd", "$buf+0x520", "1"]
+expect = "1"
+[[child.step]]   # exit_group(0)
+nr = 231
+args = ["0"]
+[[child]]
+name = "waiter"
+[[child.step]]   # futex(shm, FUTEX_WAIT, 0) until woken
+label = "again"
+nr = 202
+args = ["$shm", "0", "0", "0", "0", "0"]
+expect = "0"
+else = "again"
+[[child.step]]   # exit_group(5)
+nr = 231
+args = ["5"]
+[[handler]]
+name = "on_usr1"
+[[handler.step]]   # siginfo: si_signo
+load = "$arg.1"
+size = 4
+name = "signo10"
+expect = "10"
+[[handler.step]]   # si_pid: who sent it
+load = "$arg.1+16"
+size = 4
+name = "from10"
+expect = "$pid"
+[[handler.step]]
+write = "$buf+0x100"
+data = "usr1"
+[[handler.step]]   # the handler returns, to the restorer that the kernel pushed
+ret = "@restorer"
+[[handler]]
+name = "on_usr2"
+[[handler.step]]   # siginfo: si_signo
+load = "$arg.1"
+size = 4
+name = "signo12"
+expect = "12"
+[[handler.step]]   # si_pid: who sent it
+load = "$arg.1+16"
+size = 4
+name = "from12"
+expect = "$child"
+[[handler.step]]
+write = "$buf+0x180"
+data = "usr2"
+[[handler.step]]   # the handler returns, to the restorer that the kernel pushed
+ret = "@restorer"
+[[handler]]           # the restorer (sa_restorer): rt_sigreturn
+name = "restorer"
+[[handler.step]]
+nr = 15
