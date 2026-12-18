@@ -1,6 +1,11 @@
 //! KMiri model test: even if buggy kernel code calls `kern_miri_alloc_pages`
-//! on a non-RAM hole page and accesses it through the linear mapping, KMiri
-//! leaves the hole unbacked and reports a dangling/no-memory access UB.
+//! on a non-RAM hole page and accesses it as memory through the linear
+//! mapping, KMiri leaves the hole unbacked and reports a dangling/no-memory
+//! access UB.
+//!
+//! A volatile load there is another matter: it is how a kernel reads a device
+//! register, and where there is neither memory nor a device the bus floats
+//! (x86-64), so it reads all ones.
 #![no_std]
 #![feature(format_args_nl)]
 
@@ -29,7 +34,8 @@ fn kernel_main() {
     unsafe {
         kern_miri_alloc_pages(paddr, 1);
         let ptr = (0xffff_8000_0000_0000usize + paddr) as *const u8;
-        let val = core::ptr::read_volatile(ptr);
+        assert_eq!(core::ptr::read_volatile(ptr), 0xff);
+        let val = ptr.read();
         ostd::miri_println!("memory-map-hole-unbacked: unexpectedly read {:#x}", val);
     }
 }
