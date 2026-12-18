@@ -1,0 +1,79 @@
+# The batches of tool/perf.py: for each kernel, one batch of its own tests, run
+# under KMiri and natively on QEMU (eval/perf/README.md). Commands run with
+# bash from `cwd` (relative to the repository); a mode with `image` runs in
+# that Docker image (QEMU and firmware), as this user, with the repository and
+# the toolchain mounted. PERF_ROOT is the repository.
+
+[[suite]]
+kernel = "asterinas"
+name = "ostd-ktests"
+what = "the ktests of OSTD (crate ostd), in one kernel"
+cwd = "asterinas/ostd"
+count = '(?P<passed>\d+) passed; (?P<failed>\d+) failed'
+
+[suite.native]
+# QEMU from the Asterinas development image (with KVM where the host has it),
+# the same toolchain as KMiri's (the fork's rust-toolchain.toml).
+image = "asterinas/dev:0.19.0-20261012"
+warmup = true
+# As the repository's Makefile (`make ktest`): the console on the serial port
+# (else the tests print to qemu-serial.log), KVM where this user may use it, else TCG. The
+# image keeps OVMF under /root, which another user cannot read: PERF_OVMF_DIR
+# names a copy (README).
+# The test machine has the initramfs's disks (tools/qemu_args.sh); the ktests
+# do not use them: empty ones.
+cmd = '''mkdir -p ../test/initramfs/build && for d in ext2 exfat ltp_dev nvme0n1 rootfs xfstests_scratch xfstests_test; do [ -e ../test/initramfs/build/$d.img ] || truncate -s 64M ../test/initramfs/build/$d.img; done; [ -w /dev/kvm ] && K='--qemu-args=-accel kvm'; PATH=$PATH:/usr/local/qemu/bin CONSOLE=ttyS0 OVMF_DIR=${PERF_OVMF_DIR:-/root/ovmf/release} OSDK_LOCAL_DEV=1 cargo osdk test ${K:+"$K"}'''
+
+[suite.kmiri]
+# As the repository's regression runs the ktests (tool/full-test.sh): KMiri
+# stops the kernel at the first error, so ktest-sweep.py restarts it after a
+# test that stops it, one kernel at a time here.
+passed_line = '^ok\s'
+failed_line = '^(FAILED|ABORT|TIMEOUT)\s'
+cmd = '''ln -sf /dev/null miri_debugger.log; OSDK_LOCAL_DEV=1 MIRIFLAGS="-Zkmiri-toml=$PERF_ROOT/tests/asterinas-ktest.toml -Zmiri-permissive-provenance -Zmiri-tree-borrows" python3 $PERF_ROOT/tool/ktest-sweep.py . $PERF_RUN'''
+
+[[suite]]
+kernel = "tock"
+name = "kernel-tests"
+what = "the kernel tests of nrf52840dk-test-kernel (SHA-256, HMAC-SHA256, SipHash-2-4) on the KMiri test board"
+cwd = "tock/boards/configurations/qemu_rv64_virt/qemu_rv64_virt-test-kernel-kmiri"
+tests = 3
+done = 'All tests finished\.'
+
+[suite.native]
+# QEMU as the board's native.py starts it (no application).
+image = "asterinas/dev:0.19.0-20261012"
+warmup = true
+cmd = '''cargo build -q --release --target riscv64imac-unknown-none-elf && bash $PERF_ROOT/eval/perf/until.sh 'All tests finished\.|FAILED' 600 /usr/local/qemu/bin/qemu-system-riscv64 -machine virt -semihosting -global driver=riscv-cpu,property=smepmp,value=true -global virtio-mmio.force-legacy=false -display none -monitor none -serial stdio -bios ../../../../target/riscv64imac-unknown-none-elf/release/qemu_rv64_virt-test-kernel-kmiri'''
+
+[suite.kmiri]
+warmup = true
+cmd = '''ln -sf /dev/null miri_debugger.log; MIRI_SYSROOT=$(rustc --print sysroot) MIRIFLAGS="-Zkmiri-toml=$PWD/kmiri.toml -Zmiri-permissive-provenance" cargo miri run -q --release --target riscv64imac-unknown-none-elf'''
+
+[[suite]]
+kernel = "blueos"
+name = "unittests"
+what = "the kernel unit tests of BlueOS (kernel_unittest), in one kernel"
+cwd = "blueos"
+
+[suite.native]
+# BlueOS's development image (its own Rust toolchain, gn, ninja and QEMU):
+# the image's environment, not the host's (gnrt checks that the environment
+# is the one it synced in). A failed test panics the kernel ("Oops:").
+image = "ghcr.io/vivoblueos/kernel:latest"
+host_toolchain = false
+warmup = true
+passed_line = '^\[       OK \]'
+failed_line = '^Oops: '
+cmd = '''bash $PERF_ROOT/eval/perf/blueos-native.sh'''
+
+[suite.kmiri]
+# As the repository runs the unit-test kernel (blueos/run.sh test, its
+# default flags): the kmiri board's configuration, which has fewer unit
+# tests than qemu_riscv64 (the passed columns show both counts). KMiri stops
+# the kernel at an operation it does not support, a failure here; the tests
+# after it do not run (passed shows how far the kernel got).
+warmup = true
+passed_line = '^\[       OK \]'
+failed_line = '^(Oops: |error: (Undefined Behavior|unsupported operation))'
+cmd = '''bash run.sh build >$PERF_RUN/build.log 2>&1 || exit 3; s=$(date +%s.%N); rc=0; bash run.sh test 3000 || rc=$?; echo "PERF-SECS $(awk "BEGIN{print $(date +%s.%N) - $s}")"; exit $rc'''
