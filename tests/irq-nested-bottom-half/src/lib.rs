@@ -36,8 +36,10 @@ fn bottom_half_l2(_irq_num: u8) {
 
 #[ostd::ktest::miri_main]
 fn kernel_main() {
-    ostd::irq::register_bottom_half_handler_l1(bottom_half_l1);
+    // The level-2 handler first: an interrupt may nest in the level-1 bottom
+    // half as soon as that one is registered.
     ostd::irq::register_bottom_half_handler_l2(bottom_half_l2);
+    ostd::irq::register_bottom_half_handler_l1(bottom_half_l1);
     ostd::timer::register_callback_on_cpu(|| {
         TICKS.fetch_add(1, Ordering::SeqCst);
     });
