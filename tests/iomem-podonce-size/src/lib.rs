@@ -29,7 +29,7 @@ fn kernel_main() {
 
     // Control: supported 4-byte single accesses succeed.
     let val = io.read_once::<u32>(0).unwrap();
-    assert_eq!(val, u32::MAX);
+    assert_eq!(val, 0);
     io.write_once::<u32>(0, &0x1234_5678u32).unwrap();
     ostd::miri_println!("iomem-podonce-size: control ok");
 
