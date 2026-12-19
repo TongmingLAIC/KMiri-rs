@@ -77,3 +77,23 @@ warmup = true
 passed_line = '^\[       OK \]'
 failed_line = '^(Oops: |error: (Undefined Behavior|unsupported operation))'
 cmd = '''bash run.sh build >$PERF_RUN/build.log 2>&1 || exit 3; s=$(date +%s.%N); rc=0; bash run.sh test 3000 || rc=$?; echo "PERF-SECS $(awk "BEGIN{print $(date +%s.%N) - $s}")"; exit $rc'''
+
+[[suite]]
+kernel = "dragonos"
+name = "boot-init"
+what = "the kernel from its entry to the init program of tools/kmiri (9 system calls) and the power-off; not a test batch"
+cwd = "DragonOS"
+tests = 1
+done = 'Power down'
+
+[suite.native]
+# On the host: the kernel's own toolchain and tree, QEMU without KVM (TCG, as
+# the port's README runs it).
+warmup = true
+cmd = '''bash $PERF_ROOT/eval/perf/dragonos-native.sh'''
+
+[suite.kmiri]
+# As the port runs it (tools/kmiri/run.sh, the initramfs configuration). The
+# build and the run are one command: the untimed first run builds.
+warmup = true
+cmd = '''bash tools/kmiri/run.sh'''
