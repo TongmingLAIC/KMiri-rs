@@ -129,10 +129,10 @@ why = "原生入口 start_kernel 在 KMiri 下由 arch/miri 的启动代替"
 [[rule]]
 kernel = "asterinas"
 path = ["ostd/src/cpu/local/*.rs", "ostd/src/mm/page_table/node/mod.rs", "ostd/src/mm/page_table/boot_pt.rs", "ostd/src/mm/frame/allocator.rs"]
-match = 'retype|alloc_pages'
+match = 'retype|alloc_pages|\A(?:[^\n]*\n){0,3}[^\n]*\b(?:kern_miri_)?(?:pool|object)_(?:born|died)'
 class = "hook"
 id = "A-page"
-why = "页帧分配/改类型通知"
+why = "页帧分配/改类型通知，页表页和每 CPU 变量区的池/对象生死通知"
 
 [[rule]]
 kernel = "asterinas"
@@ -140,6 +140,14 @@ path = ["ostd/src/mm/frame/meta.rs", "ostd/src/mm/heap/mod.rs", "ostd/src/mm/hea
 class = "hook"
 id = "A-meta-heap"
 why = "页帧认领/归还、堆对象生死、slab 页改类型通知"
+
+[[rule]]
+kernel = "asterinas"
+path = ["ostd/src/mm/dma/dma_coherent.rs", "ostd/src/mm/dma/dma_stream.rs"]
+match = 'dma_handed_over|dma_taken_back'
+class = "hook"
+id = "A-dma"
+why = "DMA 缓冲区交给设备/收回的通知（移植层 dma_handed_over/dma_taken_back）"
 
 [[rule]]
 kernel = "asterinas"
@@ -222,6 +230,14 @@ why = "页/对象/虚拟连续映射的生死通知（含自测里构造分配�
 
 [[rule]]
 kernel = "dragonos"
+path = "kernel/src/driver/virtio/virtio_impl.rs"
+match = 'dma_map|dma_unmap'
+class = "hook"
+id = "D-dma"
+why = "virtio DMA 页和缓冲区交给设备/收回的通知"
+
+[[rule]]
+kernel = "dragonos"
 path = ["kernel/src/libs/futex/futex.rs", "kernel/src/process/idle.rs", "kernel/src/process/ptrace/operation.rs", "kernel/src/smp/init.rs", "kernel/crates/static-keys/*"]
 class = "cut"
 id = "D-asm"
@@ -241,6 +257,13 @@ path = "kernel/src/object_notify.rs"
 class = "hook"
 id = "T-notify"
 why = "grant 区域切出对象的生死通知（原生为空操作）"
+
+[[rule]]
+kernel = "tock"
+path = "kernel/src/dma_notify.rs"
+class = "hook"
+id = "T-dma"
+why = "DMA 缓冲区交给设备/收回的通知（原生为空操作；宿主目标上 cargo miri test 也为空操作）"
 
 [[rule]]
 kernel = "tock"
