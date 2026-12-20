@@ -4,8 +4,8 @@
 //! access UB.
 //!
 //! A volatile load there is another matter: it is how a kernel reads a device
-//! register, and where there is neither memory nor a device the bus floats
-//! (x86-64), so it reads all ones.
+//! register, and where there is neither memory nor a device it reads 0
+//! (x86-64), as on QEMU.
 #![no_std]
 #![feature(format_args_nl)]
 
@@ -34,7 +34,7 @@ fn kernel_main() {
     unsafe {
         kern_miri_alloc_pages(paddr, 1);
         let ptr = (0xffff_8000_0000_0000usize + paddr) as *const u8;
-        assert_eq!(core::ptr::read_volatile(ptr), 0xff);
+        assert_eq!(core::ptr::read_volatile(ptr), 0);
         let val = ptr.read();
         ostd::miri_println!("memory-map-hole-unbacked: unexpectedly read {:#x}", val);
     }
