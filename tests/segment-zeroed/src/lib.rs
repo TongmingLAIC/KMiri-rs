@@ -8,7 +8,7 @@ use ostd::mm::FrameAllocOptions;
 // https://github.com/KMiri-rs/KMiri/issues/261.
 //
 // `FrameAllocOptions` zeroes new frames by default, which under Miri calls
-// `kern_miri_zero`. For a segment, OSTD must first mark the pages allocated
+// `kern_miri_fill`. For a segment, OSTD must first mark the pages allocated
 // (`kern_miri_alloc_pages`), as it already does for a single frame. Otherwise
 // KMiri zeroes pages that it never saw allocated.
 //
