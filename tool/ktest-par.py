@@ -19,10 +19,24 @@ kernels list now that the earlier ledger lacks are swept at the end.
 With KTEST_WRAP set, every sweep runs as `$KTEST_WRAP python3 ktest-sweep.py
 ...`, e.g. under a slot of a job pool shared with other tests (tool/full-test.sh).
 
+Natively one kernel runs all the tests of a crate in list order, and a test may
+rely on state that a test before it set up. A shard or a kernel of its own runs
+a test without some of the tests before it. So every test of a split crate that
+is FAILED or ABORT there (TIMEOUT is a matter of the time budget) is checked in
+native order: a kernel of its own (OUT_DIR/NAME.cK) runs the tests listed before
+it, but for those that were TIMEOUT or ABORT, then the test. Every test such a
+kernel runs, the checked one or one before it, takes its result there when that
+differs from its result in the shards, and the detail column keeps the first
+one ("FAILED in s0/run001, then in native order: ..."); the checked tests take
+it in any case. The other tests, those after the last checked one or that were
+TIMEOUT or ABORT, keep their results from the shards. Each checked test costs at
+most one more run of the tests before it.
+
 Results: OUT_DIR/NAME/ledger.tsv (for a split crate, the ledgers merged in list
-order, the run column prefixed with the sweep) and OUT_DIR/summary.tsv with one
-line per crate: seconds, number of tests, status counts. NAME is CRATE_DIR with
-`/` replaced by `_`.
+order, the run column prefixed with the sweep, or with cK for a result from the
+check in native order) and OUT_DIR/summary.tsv with one line per crate: seconds,
+number of tests, status counts, and for a split crate the changes the check in
+native order made. NAME is CRATE_DIR with `/` replaced by `_`.
 """
 import importlib.util, os, shlex, shutil, subprocess, sys, threading, time
 from collections import Counter
@@ -91,10 +105,54 @@ def split(crate, out, n, prev):
     merged += [[t, "MISSING", "", "listed but not run by any sweep"] for t in order if t not in seen]
     pos = {t: k for k, t in enumerate(order)}
     merged.sort(key=lambda r: pos.get(r[0], len(order)))
+    changes = in_native_order(crate, out, name, order, merged)
     os.makedirs(out, exist_ok=True)
     with open(out + "/ledger.tsv", "w") as f:
         f.writelines("\t".join(r) + "\n" for r in merged)
-    return ""
+    return changes
+
+
+def in_native_order(crate, out, name, order, merged):
+    """Checks the FAILED and ABORT tests of `merged` in native order, in place.
+
+    Returns a note on the results it changed."""
+    dead = {r[0] for r in merged if r[1] in ("TIMEOUT", "ABORT")}
+    todo = [r[0] for r in merged if r[1] in ("FAILED", "ABORT") and r[0] in order]
+    if not todo:
+        return ""
+
+    def check(k, test):
+        before = [t for t in order[:order.index(test)] if t not in dead]
+        run_sweep(crate, f"{out}.c{k}", before + [test], os.path.join(OUT, "tgt", f"{name}.c{k}"))
+
+    threads = [threading.Thread(target=check, args=kt) for kt in enumerate(todo)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    # Every check that runs a test runs the same tests before it; the first one gives its result.
+    native = {}
+    for k in range(len(todo)):
+        for r in rows(f"{out}.c{k}/ledger.tsv"):
+            if r[0] != "<runner>":
+                native.setdefault(r[0], (k, r))
+    changes = Counter()
+    for row in merged:
+        first = f"{row[1]} in {row[2]}"
+        if row[0] not in native:
+            if row[0] in todo:
+                row[3:] = [f"{first}; not reached in native order"]
+            continue
+        k, new = native[row[0]]
+        if new[1] != row[1]:
+            changes[f"{row[1]}->{new[1]}"] += 1
+        elif row[0] not in todo:
+            continue
+        detail = f"{first}, then in native order: {new[3] if len(new) > 3 else ''}".rstrip(": ")
+        row[1:] = [new[1], f"c{k}/{new[2]}", detail]
+    note = "".join(f", {k}={v}" for k, v in sorted(changes.items()))
+    return (f"in native order: {len(todo)} checked, {len(native)} tests run{note};"
+            " the other tests as in the shards")
 
 
 def crate_task(arg):

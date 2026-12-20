@@ -12,3 +12,11 @@ jobs:
 
       - name: Self-test of tool/ktest-sweep.py with a fake kernel
         run: python3 tool/test-ktest-sweep.py
+
+  ktest-par:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Self-test of the check in native order of tool/ktest-par.py with a fake kernel
+        run: python3 tool/test-ktest-par.py

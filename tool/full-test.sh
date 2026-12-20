@@ -250,7 +250,8 @@ part_kt() {
      python3 "$K/tool/ktest-par.py" "${prev[@]}" "$OUT/kt" "$KT_J" $KT_CRATES) > "$OUT/kt.log" 2>&1
   # Per-test outcomes, compared by test name: shards and kernels differ between runs.
   for f in "$OUT"/kt/*/ledger.tsv; do
-    case $f in *.s[0-9]*/ledger.tsv) continue;; esac
+    d=${f%/ledger.tsv}
+    case ${d##*/} in *.[sc][0-9]*) continue;; esac
     awk -F'\t' -v c="$(basename "$(dirname "$f")")" '$1 != "<runner>" {print c "\t" $1 "\t" $2}' "$f"
   done | sort -u > "$OUT/kt.tsv"
   local cmp=""
