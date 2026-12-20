@@ -52,3 +52,6 @@ end = "__einit_array"
 [isa_debug_exit]
 iobase = 0xf4
 iosize = 4
+
+# The local APIC of each CPU, whose timer ticks the kernel.
+[lapic]
