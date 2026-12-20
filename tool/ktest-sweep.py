@@ -7,8 +7,18 @@ Runs `cargo osdk miri [TEST ...]` in CRATE_DIR (all tests if none are given).
 KMiri stops the whole kernel at the first Undefined Behavior or unsupported
 operation, while natively only that test would fail. So when the kernel dies
 inside a test, or a test makes no progress for PER_TEST seconds, that test is
-recorded and the sweep starts a new kernel with the tests after it, in the
-order the runner listed them (`KTEST_LIST` lines).
+recorded and the sweep starts a new kernel.
+
+Natively one kernel runs every test in the order the runner lists them
+(`KTEST_LIST` lines), and a test may rely on state that an earlier test set up
+(e.g. the aster_core tests that use the clocks without calling
+`clocks::init_for_ktest()`, which the ext2 tests before them did). So the new
+kernel runs the whole list again but for the tests that stopped a kernel, and
+the tests before the point where the last kernel stopped run once more only
+for their effects: their results are those of the kernel that first ran them.
+Unlike natively, a test that stopped a kernel does not run in the later ones,
+so what it would have set up is missing there. A sweep whose kernels stop k
+times runs each test at most k + 1 times.
 
 Results go to OUT_DIR/ledger.tsv (name, status, run, detail), with status one of
 ok, FAILED (the test panicked), ABORT (the kernel died in the test) and TIMEOUT.
@@ -85,7 +95,7 @@ def main():
         ledger.flush()
         print(f"{status:9s} {name}  {detail[:150]}", flush=True)
 
-    order, idx = None, 0
+    order, idx, done, dead, tail_only = None, 0, set(), set(), False
     while True:
         log, state, rc = run(crate_dir, out_dir, names, idx)
         text = read(log)
@@ -98,19 +108,39 @@ def main():
             order = [n for n in listed
                      if not names or any(n == w or n.endswith("::" + w) for w in names)]
         panics = dict(re.findall(r"^KTEST_PANIC (\S+) :: (.*)$", text, re.M))
+        progress = False
         for name, status in results:
-            if status != "INCOMPLETE":
-                record(name, status, idx, panics.get(name, ""))
+            if status == "INCOMPLETE":
+                continue
+            if name in done:
+                continue  # Run again for its effects; its result is the first one.
+            record(name, status, idx, panics.get(name, ""))
+            done.add(name)
+            progress = True
         incomplete = [n for n, s in results if s == "INCOMPLETE"]
         if incomplete:
+            name = incomplete[-1]
             detail = f"no progress for {PER_TEST}s" if state == "stuck" else err
-            record(incomplete[-1], "TIMEOUT" if state == "stuck" else "ABORT", idx, detail)
+            if name not in done:
+                record(name, "TIMEOUT" if state == "stuck" else "ABORT", idx, detail)
+                done.add(name)
+            else:  # It had passed or failed before; this time it stopped the kernel.
+                print(f"rerun     {name} stopped the kernel ({detail[:120]}); "
+                      f"not run in later kernels", flush=True)
+            if name not in dead:
+                dead.add(name)
+                progress = True
         elif state != "done" or (rc != 0 and "power off: " not in text):
             record("<runner>", "RUNNER-" + state, idx, f"rc={rc} {err}")
-        if not results or results[-1][0] not in order:
+        if not results or all(n in done for n in order):
             break
-        names = order[order.index(results[-1][0]) + 1:]
-        if not names:
+        if progress:
+            names, tail_only = [n for n in order if n not in dead], False
+        elif not tail_only and results[-1][0] in order[:-1]:
+            # The kernel ended between tests, so running the list again would end
+            # at the same place: run only the tests after it, as before.
+            names, tail_only = order[order.index(results[-1][0]) + 1:], True
+        else:
             break
         idx += 1
 
