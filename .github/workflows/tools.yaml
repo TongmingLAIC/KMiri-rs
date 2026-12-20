@@ -1,0 +1,14 @@
+name: Tools
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  ktest-sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Self-test of tool/ktest-sweep.py with a fake kernel
+        run: python3 tool/test-ktest-sweep.py
