@@ -19,6 +19,7 @@ trace = false
 # The CPU does not enumerate the TSC frequency, as QEMU's default CPU models:
 # the kernel has to measure the TSC against a timer.
 [cpuid]
+hypervisor = true
 tsc_frequency = false
 
 # Every CPU has a TLB: the kernel must flush the mappings it changes.
@@ -43,3 +44,9 @@ end = "__ex_table_end"
 name = ".init_array"
 start = "__sinit_array"
 end = "__einit_array"
+
+# QEMU's isa-debug-exit device, through which the kernel powers the machine
+# off. The kernel knows of it by the hypervisor leaves of CPUID.
+[isa_debug_exit]
+iobase = 0xf4
+iosize = 4

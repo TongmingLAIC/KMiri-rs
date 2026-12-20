@@ -52,3 +52,12 @@ end = "__ex_table_end"
 name = ".init_array"
 start = "__sinit_array"
 end = "__einit_array"
+
+# QEMU's isa-debug-exit device, through which the kernel powers the machine
+# off, and the hypervisor leaves of CPUID, by which the kernel knows of it.
+[isa_debug_exit]
+iobase = 0xf4
+iosize = 4
+
+[cpuid]
+hypervisor = true
