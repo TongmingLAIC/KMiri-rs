@@ -19,6 +19,7 @@ use core::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use ostd::{
     cpu::num_cpus,
     mm::{CachePolicy, FrameAllocOptions, PageFlags, PageProperty, VmSpace},
+    power::{ExitCode, poweroff},
     sync::SpinLock,
     task::{Task, TaskOptions},
 };
@@ -29,7 +30,6 @@ const ROUNDS: usize = 4;
 static SHARED_VM: SpinLock<Option<Arc<VmSpace>>> = SpinLock::new(None);
 static CPU1_ACTIVATED: AtomicBool = AtomicBool::new(false);
 static STOP: AtomicBool = AtomicBool::new(false);
-static DRIVER_DONE: AtomicBool = AtomicBool::new(false);
 
 fn ap_entry() {
     let cpu = pin_sched::cpu();
@@ -63,7 +63,7 @@ fn wait_until(what: &str, cond: impl Fn() -> bool) {
     panic!("timed out waiting until {what}");
 }
 
-#[ostd::ktest::miri_main]
+#[ostd::main]
 fn kernel_main() {
     assert!(num_cpus() >= 2);
     pin_sched::install(ap_entry);
@@ -90,12 +90,8 @@ fn kernel_main() {
         STOP.store(true, SeqCst);
         ostd::miri_println!("smp-tlb-shootdown: rounds={ROUNDS}");
         ostd::miri_println!("smp-tlb-shootdown: ok");
-        DRIVER_DONE.store(true, SeqCst);
+        poweroff(ExitCode::Success);
     })
     .spawn()
     .unwrap();
-
-    while !DRIVER_DONE.load(SeqCst) {
-        Task::yield_now();
-    }
 }

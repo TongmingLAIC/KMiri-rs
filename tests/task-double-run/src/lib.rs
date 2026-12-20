@@ -11,6 +11,7 @@ use alloc::{boxed::Box, collections::VecDeque, sync::Arc, vec::Vec};
 use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 use ostd::{
     cpu::{CpuId, PinCurrentCpu, num_cpus},
+    power::{ExitCode, poweroff},
     sync::SpinLock,
     task::{
         Task, TaskOptions, disable_preempt,
@@ -94,7 +95,6 @@ static AP_DONE: AtomicBool = AtomicBool::new(false);
 static TARGET: SpinLock<Option<Arc<Task>>> = SpinLock::new(None);
 static SINGLE_RAN: AtomicUsize = AtomicUsize::new(0);
 static SMP_RAN: AtomicUsize = AtomicUsize::new(0);
-static DRIVER_DONE: AtomicBool = AtomicBool::new(false);
 
 fn ap_entry() {
     let cpu = current_cpu();
@@ -118,7 +118,7 @@ fn ap_entry() {
     .expect("spawn ap worker");
 }
 
-#[ostd::ktest::miri_main]
+#[ostd::main]
 fn kernel_main() {
     assert_eq!(num_cpus(), 2);
     let rq = (0..num_cpus())
@@ -171,13 +171,9 @@ fn kernel_main() {
             Task::yield_now();
         }
         assert_eq!(SMP_RAN.load(SeqCst), 1);
-        DRIVER_DONE.store(true, SeqCst);
+        poweroff(ExitCode::Success);
     })
     .data(Pinned(0))
     .spawn()
     .expect("spawn driver");
-
-    while !DRIVER_DONE.load(SeqCst) {
-        Task::yield_now();
-    }
 }

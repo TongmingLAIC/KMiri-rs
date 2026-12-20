@@ -19,6 +19,8 @@ cmdline = "SHELL=/bin/sh LOGNAME=root HOME=/ USER=root PATH=/bin:/benchmark -- s
 
 [irq]
 enabled = true
+# The boot CPU leaves reset with interrupts masked, as on the hardware.
+enabled_at_start = false
 tick_interval_basic_blocks = 0
 inject_at_basic_blocks = []
 random_injection_rate = 0.0
@@ -48,3 +50,28 @@ file = "initrd.cpio"
 
 [user]
 program = "init.steps.toml"
+
+# What the linker script collects into arrays, between a start and an end symbol.
+[[link_section]]
+name = ".sensitive_io_ports"
+start = "__sensitive_io_ports_start"
+end = "__sensitive_io_ports_end"
+
+[[link_section]]
+name = ".ex_table"
+start = "__ex_table"
+end = "__ex_table_end"
+
+[[link_section]]
+name = ".init_array"
+start = "__sinit_array"
+end = "__einit_array"
+
+# QEMU's isa-debug-exit device, through which the kernel powers the machine
+# off, and the hypervisor leaves of CPUID, by which the kernel knows of it.
+[isa_debug_exit]
+iobase = 0xf4
+iosize = 4
+
+[cpuid]
+hypervisor = true

@@ -20,6 +20,7 @@ use core::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use ostd::{
     cpu::num_cpus,
     mm::{CachePolicy, FrameAllocOptions, PageFlags, PageProperty, VmSpace},
+    power::{ExitCode, poweroff},
     task::{Task, TaskOptions},
 };
 use pin_sched::Pinned;
@@ -68,15 +69,20 @@ fn ap_entry() {
     TaskOptions::new(move || user_task(cpu)).data(Pinned(cpu)).spawn().unwrap();
 }
 
-#[ostd::ktest::miri_main]
+#[ostd::main]
 fn kernel_main() {
     assert_eq!(num_cpus(), 2);
     pin_sched::install(ap_entry);
 
     TaskOptions::new(|| user_task(0)).spawn().unwrap();
 
-    while DONE.load(SeqCst) != 2 {
-        Task::yield_now();
-    }
-    ostd::miri_println!("smp-vmspace-per-cpu: ok, rounds = {ROUNDS}");
+    TaskOptions::new(|| {
+        while DONE.load(SeqCst) != 2 {
+            Task::yield_now();
+        }
+        ostd::miri_println!("smp-vmspace-per-cpu: ok, rounds = {ROUNDS}");
+        poweroff(ExitCode::Success);
+    })
+    .spawn()
+    .unwrap();
 }

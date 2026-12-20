@@ -10,6 +10,8 @@ total_mem_size = 0x400_0000
 
 [irq]
 enabled = true
+# The boot CPU leaves reset with interrupts masked, as on the hardware.
+enabled_at_start = false
 # A periodic timer, as natively (Asterinas programs its APIC timer to 1000 Hz;
 # KMiri's TSC counts a nanosecond per basic block).
 tick_interval_basic_blocks = 1_000_000
@@ -32,3 +34,28 @@ file = "initrd.cpio"
 
 [user]
 program = ["init.steps.toml", { file = "worker.steps.toml", entry = 0x801000 }]
+
+# What the linker script collects into arrays, between a start and an end symbol.
+[[link_section]]
+name = ".sensitive_io_ports"
+start = "__sensitive_io_ports_start"
+end = "__sensitive_io_ports_end"
+
+[[link_section]]
+name = ".ex_table"
+start = "__ex_table"
+end = "__ex_table_end"
+
+[[link_section]]
+name = ".init_array"
+start = "__sinit_array"
+end = "__einit_array"
+
+# QEMU's isa-debug-exit device, through which the kernel powers the machine
+# off, and the hypervisor leaves of CPUID, by which the kernel knows of it.
+[isa_debug_exit]
+iobase = 0xf4
+iosize = 4
+
+[cpuid]
+hypervisor = true

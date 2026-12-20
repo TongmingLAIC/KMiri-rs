@@ -9,8 +9,8 @@ use ostd::task::{Task, TaskOptions};
 static COMPLETED: AtomicUsize = AtomicUsize::new(0);
 
 // Regression for KMiri-rs/KMiri#277: `a` exits while `b` remains runnable.
-// Both Miri entries must return, not leave `a` suspended in a context switch.
-// Expected: two completions and clean process exit without ignore-leaks.
+// The exit of `a` must switch to another task, and so must that of `b`.
+// Expected: two completions and a clean power off.
 #[ostd::ktest::miri_main]
 fn kernel_main() {
     let _a = TaskOptions::new(|| {
@@ -26,7 +26,10 @@ fn kernel_main() {
     .spawn()
     .unwrap();
 
-    Task::yield_now();
+    // `a` and `b` each need a turn, and the scheduler may give this task one in between.
+    for _ in 0..4 {
+        Task::yield_now();
+    }
     assert_eq!(COMPLETED.load(Ordering::SeqCst), 2);
     ostd::miri_println!("task-exit-with-runnable: ok");
 }

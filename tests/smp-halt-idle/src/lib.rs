@@ -17,6 +17,7 @@ use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 
 use ostd::{
     cpu::{CpuId, CpuSet, num_cpus},
+    power::{ExitCode, poweroff},
     smp::inter_processor_call,
     task::{Task, TaskOptions, halt_cpu},
 };
@@ -27,7 +28,6 @@ static FLAG: AtomicBool = AtomicBool::new(false);
 static CPU1_ITERS: AtomicUsize = AtomicUsize::new(0);
 static CPU1_DONE: AtomicBool = AtomicBool::new(false);
 static STOP: AtomicBool = AtomicBool::new(false);
-static DRIVER_DONE: AtomicBool = AtomicBool::new(false);
 
 fn ap_entry() {
     let cpu = pin_sched::cpu();
@@ -63,7 +63,7 @@ fn wait_until(what: &str, cond: impl Fn() -> bool) {
     panic!("timed out waiting until {what}");
 }
 
-#[ostd::ktest::miri_main]
+#[ostd::main]
 fn kernel_main() {
     assert!(num_cpus() >= 2);
     pin_sched::install(ap_entry);
@@ -84,12 +84,8 @@ fn kernel_main() {
 
         STOP.store(true, SeqCst);
         ostd::miri_println!("smp-halt-idle: ok");
-        DRIVER_DONE.store(true, SeqCst);
+        poweroff(ExitCode::Success);
     })
     .spawn()
     .unwrap();
-
-    while !DRIVER_DONE.load(SeqCst) {
-        Task::yield_now();
-    }
 }

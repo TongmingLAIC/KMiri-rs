@@ -1,5 +1,5 @@
 [package]
-name = "kernel-task-entry-private"
+name = "dma-stale-buffer"
 version = "0.1.0"
 edition = "2024"
 
@@ -8,3 +8,4 @@ path = "../../asterinas/ostd"
 
 [workspace]
 exclude = ["target/osdk/base", "target/osdk/test-base"]
+project_type = "kernel"
