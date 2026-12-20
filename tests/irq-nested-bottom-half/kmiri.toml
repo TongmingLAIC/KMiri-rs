@@ -3,6 +3,8 @@ total_mem_size = 0x200_0000
 
 [irq]
 enabled = true
+# The boot CPU leaves reset with interrupts masked, as on the hardware.
+enabled_at_start = false
 # The first timer interrupt, which runs the level-1 bottom half.
 tick_interval_basic_blocks = 2000
 trace = false
