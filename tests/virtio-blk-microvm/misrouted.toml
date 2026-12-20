@@ -37,3 +37,8 @@ end = "__sensitive_io_ports_end"
 name = ".ex_table"
 start = "__ex_table"
 end = "__ex_table_end"
+
+[[link_section]]
+name = ".init_array"
+start = "__sinit_array"
+end = "__einit_array"
