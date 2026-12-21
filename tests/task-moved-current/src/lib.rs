@@ -11,13 +11,11 @@
 extern crate alloc;
 
 use alloc::{boxed::Box, collections::VecDeque, sync::Arc};
-use core::{
-    mem::MaybeUninit,
-    sync::atomic::{AtomicBool, Ordering},
-};
+use core::mem::MaybeUninit;
 
 use ostd::{
     cpu::CpuId,
+    power::{ExitCode, poweroff},
     sync::SpinLock,
     task::{
         Task, TaskOptions,
@@ -29,8 +27,6 @@ use ostd::{
 macro_rules! note {
     ($($t:tt)*) => { #[cfg(miri)] ostd::miri_println!($($t)*); };
 }
-
-static A_DONE: AtomicBool = AtomicBool::new(false);
 
 struct State {
     current: Option<Arc<Task>>,
@@ -113,7 +109,7 @@ fn task_a() {
     // Stale `CurrentTask`: reads a field of the freed old allocation.
     let after = cur.schedule_info().cpu.get().is_some();
     note!("A: after yield, cpu set = {}", after);
-    A_DONE.store(true, Ordering::SeqCst);
+    poweroff(ExitCode::Success);
 }
 
 fn task_b() {
@@ -121,8 +117,7 @@ fn task_b() {
     let _ = TaskOptions::new(|| {}).spawn().unwrap();
 }
 
-#[cfg_attr(miri, ostd::ktest::miri_main)]
-#[cfg_attr(not(miri), ostd::main)]
+#[ostd::main]
 fn kernel_main() {
     let sched: &'static Sched = Box::leak(Box::new(Sched {
         state: SpinLock::new(State {
@@ -135,9 +130,4 @@ fn kernel_main() {
     // The returned `Arc`s are dropped at once: the scheduler is the only owner.
     let _ = TaskOptions::new(task_a).spawn().unwrap();
     let _ = TaskOptions::new(task_b).spawn().unwrap();
-
-    // From the bootstrap context this switches to A. KMiri resumes the
-    // bootstrap context once no task is left to run.
-    Task::yield_now();
-    assert!(A_DONE.load(Ordering::SeqCst));
 }
