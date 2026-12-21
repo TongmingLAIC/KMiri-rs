@@ -6,25 +6,14 @@ page_table = true
 total_mem_size = 0x200_0000
 
 [irq]
-enabled = true
-# The boot CPU leaves reset with interrupts masked, as on the hardware.
-enabled_at_start = false
 tick_interval_basic_blocks = 0
 inject_at_basic_blocks = []
 random_injection_rate = 0.0
 random_seed = 0
 trace = false
 
-[ioapic]
-
-[acpi]
-
 # Every CPU has a TLB: the kernel must flush the mappings it changes.
 [tlb]
-
-# COM1, the serial port of a PC: the console of the kernel.
-[[uart16550]]
-port_base = 0x3f8
 
 # What the linker script collects into arrays, between a start and an end symbol.
 [[link_section]]
@@ -46,18 +35,3 @@ end = "__einit_array"
 name = ".ktest_array"
 start = "__ktest_array"
 end = "__ktest_array_end"
-
-# QEMU's isa-debug-exit device, through which the kernel powers the machine
-# off, and the hypervisor leaves of CPUID, by which the kernel knows of it.
-[isa_debug_exit]
-iobase = 0xf4
-iosize = 4
-
-[cpuid]
-hypervisor = true
-
-# The local APIC of each CPU, whose timer ticks the kernel.
-[lapic]
-
-# The PIT of a PC, against which the kernel calibrates the local APIC timer.
-[pit]

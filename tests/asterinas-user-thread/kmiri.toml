@@ -8,9 +8,6 @@ page_table = true
 total_mem_size = 0x400_0000
 
 [irq]
-enabled = true
-# The boot CPU leaves reset with interrupts masked, as on the hardware.
-enabled_at_start = false
 # A periodic timer, as natively (Asterinas programs its APIC timer to 1000 Hz;
 # KMiri's TSC counts a nanosecond per basic block).
 tick_interval_basic_blocks = 1_000_000
@@ -18,13 +15,6 @@ inject_at_basic_blocks = []
 random_injection_rate = 0.0
 random_seed = 0
 trace = false
-
-[ioapic]
-
-[acpi]
-
-[[uart16550]]
-port_base = 0x3f8
 
 [tlb]
 
@@ -49,18 +39,3 @@ end = "__ex_table_end"
 name = ".init_array"
 start = "__sinit_array"
 end = "__einit_array"
-
-# QEMU's isa-debug-exit device, through which the kernel powers the machine
-# off, and the hypervisor leaves of CPUID, by which the kernel knows of it.
-[isa_debug_exit]
-iobase = 0xf4
-iosize = 4
-
-[cpuid]
-hypervisor = true
-
-# The local APIC of each CPU, whose timer ticks the kernel.
-[lapic]
-
-# The PIT of a PC, against which the kernel calibrates the local APIC timer.
-[pit]

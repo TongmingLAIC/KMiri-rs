@@ -2,39 +2,24 @@ page_table = true
 total_mem_size = 0x400_0000
 
 [irq]
-enabled = true
-# The boot CPU leaves reset with interrupts masked, as on the hardware.
-enabled_at_start = false
 tick_interval_basic_blocks = 20000
 inject_at_basic_blocks = []
 random_injection_rate = 0.0
 random_seed = 0
 trace = false
 
-[ioapic]
+# Asterinas' test scheme has no virtio console.
+[[virtio_console]]
+base_addr = 0x1000_1000
+irq = 1
 
-[acpi]
-
-# QEMU q35's PCI host bridge, with the defaults: the configuration space at
-# 0xb0000000, 64-bit BARs from 0xfe000000, 32-bit ones from 0xfebd0000. The
-# configuration space covers bus 0 only (1 MiB), as the devices are all there;
-# `buses = 256` gives QEMU's 256 MiB, which Asterinas maps whole, taking tens of
-# minutes more under KMiri.
-[pci]
-
-# Asterinas' test scheme has no virtio console; this one is in slot 10 of the q35 machine.
-[[virtio_console_pci]]
-slot = 10
-input = "ping\n"
 # The input arrives once the kernel has sent this.
-input_after = "sent through the virtio console\n"
+[[virtio_console.input]]
+after = "sent through the virtio console\n"
+bytes = "ping\n"
 
 # Every CPU has a TLB: the kernel must flush the mappings it changes.
 [tlb]
-
-# COM1, the serial port of a PC: the console of the kernel.
-[[uart16550]]
-port_base = 0x3f8
 
 # What the linker script collects into arrays, between a start and an end symbol.
 [[link_section]]
@@ -51,18 +36,3 @@ end = "__ex_table_end"
 name = ".init_array"
 start = "__sinit_array"
 end = "__einit_array"
-
-# QEMU's isa-debug-exit device, through which the kernel powers the machine
-# off, and the hypervisor leaves of CPUID, by which the kernel knows of it.
-[isa_debug_exit]
-iobase = 0xf4
-iosize = 4
-
-[cpuid]
-hypervisor = true
-
-# The local APIC of each CPU, whose timer ticks the kernel.
-[lapic]
-
-# The PIT of a PC, against which the kernel calibrates the local APIC timer.
-[pit]
