@@ -8,8 +8,8 @@ page_table = true
 total_mem_size = 0x400_0000
 
 [irq]
-# A periodic timer, as natively (Asterinas programs its APIC timer to 1000 Hz;
-# KMiri's TSC counts a nanosecond per basic block).
+# A periodic timer, as natively (Asterinas asks for a timer interrupt 1000 times
+# a second, and a basic block takes a nanosecond).
 tick_interval_basic_blocks = 1_000_000
 inject_at_basic_blocks = []
 random_injection_rate = 0.0
@@ -25,11 +25,6 @@ file = "initrd.cpio"
 program = "init.steps.toml"
 
 # What the linker script collects into arrays, between a start and an end symbol.
-[[link_section]]
-name = ".sensitive_io_ports"
-start = "__sensitive_io_ports_start"
-end = "__sensitive_io_ports_end"
-
 [[link_section]]
 name = ".ex_table"
 start = "__ex_table"

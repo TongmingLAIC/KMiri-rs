@@ -1,17 +1,16 @@
 //! Asterinas' own virtio input driver (`aster-virtio`) takes the keys of the
-//! virtio keyboard of `kmiri.toml` on virtio-pci, as on QEMU q35 with
-//! `-device virtio-keyboard-pci` (Asterinas' TDX test machine):
+//! virtio keyboard of `kmiri.toml`:
 //!
-//! - `aster-virtio` finds the device (1af4:1052) in slot 10, sets up its event
-//!   and status queues, reads the name and the event bits from the
+//! - `aster-virtio` finds the device in the machine's list of devices, sets up
+//!   its event and status queues, reads the name and the event bits from the
 //!   configuration space, makes 64 event buffers available and registers the
 //!   device with `aster-input`.
 //! - The test registers a handler class with `aster-input`, which connects it
 //!   to the keyboard.
 //! - Once the kernel has printed "type a key", the device sends "a" going
-//!   down: the key event and `SYN_REPORT` in two buffers, then the MSI-X
-//!   message. The driver's interrupt handler passes them to the handler. Once
-//!   the kernel has printed "let the key go", "a" goes up the same way.
+//!   down: the key event and `SYN_REPORT` in two buffers, then the interrupt.
+//!   The driver's interrupt handler passes them to the handler. Once the kernel
+//!   has printed "let the key go", "a" goes up the same way.
 //!
 //! Expected: "virtio-keyboard-q35: received ok", and the kernel powers off.
 #![no_std]

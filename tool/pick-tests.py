@@ -41,11 +41,10 @@ BOS_SMOKE = [
     "vfs::dirent::tests::test_dirent",
 ]
 
-VIRTIO_MMIO = {"ui": ["virtio", "dma"], "ast": ["virtio-blk-microvm", "virtio-blk-microvm-misrouted",
-               "dma-immutable-static", "dma-immutable-static-irq", "mmio-floating-bus"]}
-VIRTIO_PCI = {"ui": ["virtio", "pci", "msix", "dma"], "ast": ["virtio-blk-q35", "virtio-blk-q35-one-vector",
-              "virtio-rng-q35", "virtio-console-q35",
-              "virtio-net-q35", "virtio-keyboard-q35"], "kt": ["kernel/core/comps/pci", "kernel/core/comps/virtio",
+VIRTIO_MMIO = {"ui": ["virtio", "dma"], "ast": ["virtio-blk-microvm", "virtio-rng-q35", "virtio-console-q35",
+               "virtio-net-q35", "virtio-keyboard-q35", "dma-immutable-static", "dma-immutable-static-irq",
+               "mmio-floating-bus"]}
+VIRTIO_PCI = {"ui": ["virtio", "pci", "msix", "dma"], "kt": ["kernel/core/comps/pci", "kernel/core/comps/virtio",
               "kernel/core/comps/nvme:2"]}
 
 
@@ -71,7 +70,7 @@ DEVICES = {
     "virtio_input.rs": union(VIRTIO_MMIO, VIRTIO_PCI),
     "virtio_gpu.rs": {"ui": ["gpu"]},
     "pflash_cfi01.rs": {"ui": ["pflash"]},
-    "pit.rs": {"ui": ["pit", "hpet", "halt"], "ast": ["pit-tsc-calibration"]},
+    "pit.rs": {"ui": ["pit", "hpet", "halt"]},
     "uart16550.rs": {"ui": ["uart"], "ast": ["init"], "bos": ["SMOKE"]},
     "plic.rs": {"ui": ["plic"], "bos": ["SMOKE"]},
     "clint.rs": {"ui": ["clint"], "bos": ["SMOKE"]},

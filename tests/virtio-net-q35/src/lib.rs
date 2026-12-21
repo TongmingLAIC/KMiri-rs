@@ -1,16 +1,14 @@
 //! Asterinas' own virtio network driver (`aster-virtio`) drives the network
-//! device of `kmiri.toml` on virtio-pci, as on QEMU q35, Asterinas' default
-//! test machine:
+//! device of `kmiri.toml`:
 //!
-//! - `aster-virtio` finds the device (1af4:1041) in slot 11, negotiates the
-//!   features (of the device's it takes `VIRTIO_NET_F_MAC` and
+//! - `aster-virtio` finds the device in the machine's list of devices,
+//!   negotiates the features (of the device's it takes `VIRTIO_NET_F_MAC` and
 //!   `VIRTIO_NET_F_STATUS`), reads the MAC address, fills the receive queue
-//!   with 64 buffers, sets up the MSI-X vectors, and registers the device
-//!   with `aster-network`.
+//!   with 64 buffers, and registers the device with `aster-network`.
 //! - `send` puts an Ethernet frame behind the virtio-net header in the
 //!   transmit queue.
 //! - The device's peer is a wire back to it: each frame arrives in a receive
-//!   buffer, the device sends the MSI-X message, the driver's interrupt
+//!   buffer, the device raises its interrupt line, the driver's interrupt
 //!   handler raises the receive softirq, and that calls the callback.
 //!   `receive` then returns the frame.
 //!

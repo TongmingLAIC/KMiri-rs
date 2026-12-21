@@ -11,10 +11,12 @@
 
 [kernel.asterinas]
 path = "asterinas"
-layer = ["ostd/src/arch/miri/*", "kernel/core/src/arch/miri/*", "kernel/comps/virtio/src/transport/mmio/bus/arch/*miri*"]
+layer = ["ostd/src/arch/miri/*", "kernel/core/src/arch/miri/*", "kernel/core/comps/virtio/src/transport/mmio/bus/arch/miri.rs",
+         "kernel/core/comps/pci/src/arch/miri/*", "kernel/comps/uart/src/arch/miri/*"]
 # The build tool and a machine description.
 outside = ["osdk/*", "*kmiri.toml"]
-native = ["ostd/src/arch/*/*", "kernel/core/src/arch/*/*"]
+native = ["ostd/src/arch/*/*", "kernel/core/src/arch/*/*", "kernel/core/comps/virtio/src/transport/mmio/bus/arch/*",
+          "kernel/core/comps/pci/src/arch/*/*", "kernel/comps/uart/src/arch/*/*"]
 
 [kernel.dragonos]
 path = "DragonOS"
@@ -83,3 +85,33 @@ names = "x86 x64 i386 i686 amd64 riscv* rv32* rv64* aarch64 arm64 armv* cortex* 
 #   names = ["PortRead"]              # identifiers (globs) as in the source,
 #                                     # or for `reuse` the reused file
 #   why = "who demands it, and why it cannot change"
+
+# Asterinas calls the clock of the CPU by the name that x86 gives it, on every
+# architecture (`ostd/src/arch/{riscv,loongarch,arm}/mod.rs` have the two, too).
+[[allow]]
+kernel = "asterinas"
+path = "ostd/src/arch/miri/mod.rs"
+names = ["read_tsc"]
+why = "called by kernel/core/comps/time/src/tsc.rs:9, kernel/core/src/sched/sched_class/mod.rs:11 and kernel/core/src/util/random.rs:74"
+
+[[allow]]
+kernel = "asterinas"
+path = "ostd/src/arch/miri/mod.rs"
+names = ["tsc_freq"]
+why = "called by kernel/core/comps/time/src/tsc.rs:9 and kernel/core/src/sched/sched_class/time.rs:13"
+
+# Every port fills in how the boot loader passed the ACPI tables; the one of
+# KMiri says that there are none (`BootloaderAcpiArg::NotProvided`).
+[[allow]]
+kernel = "asterinas"
+path = "ostd/src/arch/miri/boot/mod.rs"
+names = ["acpi_arg", "BootloaderAcpiArg"]
+why = "the field acpi_arg of EarlyBootInfo, ostd/src/boot/mod.rs:100, and its type, ostd/src/boot/mod.rs:60"
+
+# Empty traits: the drivers bound their register types by them, whether the
+# registers are in memory or behind I/O ports.
+[[allow]]
+kernel = "asterinas"
+path = "ostd/src/arch/miri/device/*"
+names = ["io_port", "io_port.rs", "PortRead", "PortWrite"]
+why = "imported as ostd::arch::device::io_port::{PortRead, PortWrite} by kernel/core/comps/pci/src/cfg_space.rs:10 and kernel/core/comps/virtio/src/transport/mod.rs:12"

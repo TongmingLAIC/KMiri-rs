@@ -1,12 +1,10 @@
 //! Asterinas' own virtio entropy driver (`aster-virtio`) drives the virtio-rng
-//! device of `kmiri.toml` through its MSI-X interrupt, as on QEMU q35,
-//! Asterinas' default test machine:
+//! device of `kmiri.toml` through its interrupt:
 //!
-//! - `aster-pci` finds the ECAM window in the ACPI MCFG table and
-//!   `aster-virtio` walks the PCI bus. It finds the device (1af4:1044) in slot
-//!   9, sets up its queue, programs an MSI-X vector for it and enables MSI-X.
+//! - `aster-virtio` finds the device in the machine's list of devices, sets up
+//!   its queue and maps its interrupt line to an IRQ line.
 //! - A read through `try_read` submits a request; the device fills the buffer
-//!   and sends the MSI-X message; the driver's interrupt handler marks the
+//!   and raises its interrupt line; the driver's interrupt handler marks the
 //!   buffer ready, and the next read returns the bytes.
 //!
 //! Expected: "virtio-rng-q35: read ok", and the kernel powers off.
