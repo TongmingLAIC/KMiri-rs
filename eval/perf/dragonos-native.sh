@@ -7,7 +7,6 @@
 # (kernel/Makefile; not KMiri's) with a rustup of its own there. QEMU is
 # qemu-system-x86_64 on the path, or the command in PERF_QEMU_X86 (run from the
 # tree, e.g. a script that starts the one of a Docker image).
-# Prints PERF-SECS: the seconds of the run, the build left out.
 set -e
 K=$PERF_ROOT/DragonOS
 W=${PERF_DRAGONOS_DIR:-$PERF_ROOT/target/perf-dragonos}
@@ -33,10 +32,5 @@ fi
 rustup -q toolchain install "$(sed -n 's/^export TOOLCHAIN := +//p' kernel/Makefile)" --profile minimal -c rust-src
 make -C kernel all ARCH=x86_64 KERNEL_FEATURES=initram INITRAM_PATH="$W/initram.cpio.xz" >"$W/build.log" 2>&1
 # The memory of tools/kmiri/kmiri.toml (total_mem_size).
-s=$(date +%s.%N)
-rc=0
-timeout 300 ${PERF_QEMU_X86:-qemu-system-x86_64} -machine q35,accel=tcg -m 128M -kernel bin/kernel/kernel.elf \
-    -append console=ttyS0 -nographic -no-reboot </dev/null || rc=$?
-echo
-echo "PERF-SECS $(awk "BEGIN{print $(date +%s.%N) - $s}")"
-exit $rc
+exec timeout 300 ${PERF_QEMU_X86:-qemu-system-x86_64} -machine q35,accel=tcg -m 128M -kernel bin/kernel/kernel.elf \
+    -append console=ttyS0 -nographic -no-reboot </dev/null

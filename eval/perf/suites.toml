@@ -2,16 +2,24 @@
 # under KMiri and natively on QEMU (eval/perf/README.md). Commands run with
 # bash from `cwd` (relative to the repository); a mode with `image` runs in
 # that Docker image (QEMU and firmware), as this user, with the repository and
-# the toolchain mounted. PERF_ROOT is the repository.
+# the toolchain mounted. PERF_ROOT is the repository. `from`, `to`, `begin`
+# and `after` say which lines of the output the time runs between (tool/perf.py).
 
 [[suite]]
 kernel = "asterinas"
 name = "ostd-ktests"
-what = "the ktests of OSTD (crate ostd), in one kernel"
+what = "the 220 ktests of OSTD (crate ostd) in ostd-ktests.txt, in one kernel"
 cwd = "asterinas/ostd"
 count = '(?P<passed>\d+) passed; (?P<failed>\d+) failed'
+# The first line both kernels print. The kernel leaves by a write to QEMU's
+# isa-debug-exit port, which only KMiri prints; natively it is the next thing
+# after the runner's last line. In between the runner frees its tree of tests.
+from = 'Found a local APIC entry in MADT'
+begin = '^running \d+ tests in crate "ostd"'
+after = '^test result:'
 
 [suite.native]
+to = 'All crates tested\.'
 # QEMU from the Asterinas development image (with KVM where the host has it),
 # the same toolchain as KMiri's (the fork's rust-toolchain.toml).
 image = "asterinas/dev:0.19.0-20261012"
@@ -20,17 +28,63 @@ warmup = true
 # (else the tests print to qemu-serial.log), KVM where this user may use it, else TCG. The
 # image keeps OVMF under /root, which another user cannot read: PERF_OVMF_DIR
 # names a copy (README).
+# 256 MiB is the least with which the firmware and GRUB load the kernel; KMiri's
+# machine has 64 MiB. With the default 8 GiB the boot, which initializes the
+# metadata of every frame, takes far longer than the tests (most of a minute
+# without KVM).
 # The test machine has the initramfs's disks (tools/qemu_args.sh); the ktests
 # do not use them: empty ones.
-cmd = '''mkdir -p ../test/initramfs/build && for d in ext2 exfat ltp_dev nvme0n1 rootfs xfstests_scratch xfstests_test; do [ -e ../test/initramfs/build/$d.img ] || truncate -s 64M ../test/initramfs/build/$d.img; done; [ -w /dev/kvm ] && K='--qemu-args=-accel kvm'; PATH=$PATH:/usr/local/qemu/bin CONSOLE=ttyS0 OVMF_DIR=${PERF_OVMF_DIR:-/root/ovmf/release} OSDK_LOCAL_DEV=1 cargo osdk test ${K:+"$K"}'''
+cmd = '''mkdir -p ../test/initramfs/build && for d in ext2 exfat ltp_dev nvme0n1 rootfs xfstests_scratch xfstests_test; do [ -e ../test/initramfs/build/$d.img ] || truncate -s 64M ../test/initramfs/build/$d.img; done; K= A=TCG; [ -w /dev/kvm ] && K='--qemu-args=-accel kvm' A=KVM; echo PERF-ACCEL $A; PATH=$PATH:/usr/local/qemu/bin MEM=256M CONSOLE=ttyS0 OVMF_DIR=${PERF_OVMF_DIR:-/root/ovmf/release} OSDK_LOCAL_DEV=1 cargo osdk test ${K:+"$K"} $(cat $PERF_ROOT/eval/perf/ostd-ktests.txt)'''
 
 [suite.kmiri]
-# As the repository's regression runs the ktests (tool/full-test.sh): KMiri
-# stops the kernel at the first error, so ktest-sweep.py restarts it after a
-# test that stops it, one kernel at a time here.
-passed_line = '^ok\s'
-failed_line = '^(FAILED|ABORT|TIMEOUT)\s'
-cmd = '''ln -sf /dev/null miri_debugger.log; OSDK_LOCAL_DEV=1 MIRIFLAGS="-Zkmiri-toml=$PERF_ROOT/tests/asterinas-ktest.toml -Zmiri-permissive-provenance -Zmiri-tree-borrows" python3 $PERF_ROOT/tool/ktest-sweep.py . $PERF_RUN'''
+to = 'isa-debug-exit: 0x10 written'
+# The options of the repository's regression (tool/full-test.sh), but one
+# kernel as natively, not a new one after each test that stops KMiri
+# (tool/ktest-sweep.py): none of these does.
+cmd = '''ln -sf /dev/null miri_debugger.log; OSDK_LOCAL_DEV=1 MIRIFLAGS="-Zkmiri-toml=$PERF_ROOT/tests/asterinas-ktest.toml -Zmiri-permissive-provenance -Zmiri-tree-borrows" cargo osdk miri $(cat $PERF_ROOT/eval/perf/ostd-ktests.txt)'''
+
+# The two ktests that both kernels have and that make no progress for 300 s
+# under KMiri (the regression's limit): not in the list above, each here alone,
+# with an hour.
+[[suite]]
+kernel = "asterinas"
+name = "ostd-mixed-granularity"
+what = "one slow ktest of OSTD, page_table::test::mapping::mixed_granularity_map_unmap, from the kernel's entry"
+cwd = "asterinas/ostd"
+repeat = 1
+count = '(?P<passed>\d+) passed; (?P<failed>\d+) failed'
+from = 'Found a local APIC entry in MADT'
+begin = '^running \d+ tests in crate "ostd"'
+after = '^test result:'
+
+[suite.native]
+to = 'All crates tested\.'
+image = "asterinas/dev:0.19.0-20261012"
+cmd = '''mkdir -p ../test/initramfs/build && for d in ext2 exfat ltp_dev nvme0n1 rootfs xfstests_scratch xfstests_test; do [ -e ../test/initramfs/build/$d.img ] || truncate -s 64M ../test/initramfs/build/$d.img; done; K= A=TCG; [ -w /dev/kvm ] && K='--qemu-args=-accel kvm' A=KVM; echo PERF-ACCEL $A; PATH=$PATH:/usr/local/qemu/bin MEM=256M CONSOLE=ttyS0 OVMF_DIR=${PERF_OVMF_DIR:-/root/ovmf/release} OSDK_LOCAL_DEV=1 cargo osdk test ${K:+"$K"} ostd::mm::page_table::test::mapping::mixed_granularity_map_unmap'''
+
+[suite.kmiri]
+to = 'isa-debug-exit: 0x10 written'
+cmd = '''ln -sf /dev/null miri_debugger.log; OSDK_LOCAL_DEV=1 MIRIFLAGS="-Zkmiri-toml=$PERF_ROOT/tests/asterinas-ktest.toml -Zmiri-permissive-provenance -Zmiri-tree-borrows" timeout 3900 cargo osdk miri ostd::mm::page_table::test::mapping::mixed_granularity_map_unmap'''
+
+[[suite]]
+kernel = "asterinas"
+name = "ostd-map-preserves"
+what = "one slow ktest of OSTD, page_table::test::page_properties::map_preserves_page_property, from the kernel's entry"
+cwd = "asterinas/ostd"
+repeat = 1
+count = '(?P<passed>\d+) passed; (?P<failed>\d+) failed'
+from = 'Found a local APIC entry in MADT'
+begin = '^running \d+ tests in crate "ostd"'
+after = '^test result:'
+
+[suite.native]
+to = 'All crates tested\.'
+image = "asterinas/dev:0.19.0-20261012"
+cmd = '''mkdir -p ../test/initramfs/build && for d in ext2 exfat ltp_dev nvme0n1 rootfs xfstests_scratch xfstests_test; do [ -e ../test/initramfs/build/$d.img ] || truncate -s 64M ../test/initramfs/build/$d.img; done; K= A=TCG; [ -w /dev/kvm ] && K='--qemu-args=-accel kvm' A=KVM; echo PERF-ACCEL $A; PATH=$PATH:/usr/local/qemu/bin MEM=256M CONSOLE=ttyS0 OVMF_DIR=${PERF_OVMF_DIR:-/root/ovmf/release} OSDK_LOCAL_DEV=1 cargo osdk test ${K:+"$K"} ostd::mm::page_table::test::page_properties::map_preserves_page_property'''
+
+[suite.kmiri]
+to = 'isa-debug-exit: 0x10 written'
+cmd = '''ln -sf /dev/null miri_debugger.log; OSDK_LOCAL_DEV=1 MIRIFLAGS="-Zkmiri-toml=$PERF_ROOT/tests/asterinas-ktest.toml -Zmiri-permissive-provenance -Zmiri-tree-borrows" timeout 3900 cargo osdk miri ostd::mm::page_table::test::page_properties::map_preserves_page_property'''
 
 [[suite]]
 kernel = "tock"
@@ -39,6 +93,8 @@ what = "the kernel tests of nrf52840dk-test-kernel (SHA-256, HMAC-SHA256, SipHas
 cwd = "tock/boards/configurations/qemu_rv64_virt/qemu_rv64_virt-test-kernel-kmiri"
 tests = 3
 done = 'All tests finished\.'
+from = 'virt" machine, initialization complete\.'
+to = 'All tests finished\.'
 
 [suite.native]
 # QEMU as the board's native.py starts it (no application).
@@ -53,8 +109,17 @@ cmd = '''ln -sf /dev/null miri_debugger.log; MIRI_SYSROOT=$(rustc --print sysroo
 [[suite]]
 kernel = "blueos"
 name = "unittests"
-what = "the kernel unit tests of BlueOS (kernel_unittest), in one kernel"
+what = "the first 164 kernel unit tests of BlueOS (kernel_unittest), in one kernel"
 cwd = "blueos"
+# Both kernels run the tests in the same order. The time ends after the last
+# test before they differ: the next one under KMiri, stress_mqueue, is ignored
+# on the qemu_riscv64 board, and the fifth after that, stress_trap, has inline
+# assembly, where KMiri stops the kernel. So the last 77 native tests are not
+# in the batch. KMiri does run them: one test at a time (blueos/run.sh sweep)
+# 235 of the board's 240 tests pass, 4 have undefined behavior and only
+# stress_trap is not supported.
+from = '^---- Running \d+ kernel unittests'
+to = '^\[       OK \] stress_event_flags$'
 
 [suite.native]
 # BlueOS's development image (its own Rust toolchain, gn, ninja and QEMU):
@@ -69,14 +134,10 @@ cmd = '''bash $PERF_ROOT/eval/perf/blueos-native.sh'''
 
 [suite.kmiri]
 # As the repository runs the unit-test kernel (blueos/run.sh test, its
-# default flags): the kmiri board's configuration, which has fewer unit
-# tests than qemu_riscv64 (the passed columns show both counts). KMiri stops
-# the kernel at an operation it does not support, a failure here; the tests
-# after it do not run (passed shows how far the kernel got).
-warmup = true
+# default flags).
 passed_line = '^\[       OK \]'
 failed_line = '^(Oops: |error: (Undefined Behavior|unsupported operation))'
-cmd = '''bash run.sh build >$PERF_RUN/build.log 2>&1 || exit 3; s=$(date +%s.%N); rc=0; bash run.sh test 3000 || rc=$?; echo "PERF-SECS $(awk "BEGIN{print $(date +%s.%N) - $s}")"; exit $rc'''
+cmd = '''bash run.sh build >$PERF_RUN/build.log 2>&1 || exit 3; bash run.sh test 3000'''
 
 [[suite]]
 kernel = "dragonos"
@@ -85,6 +146,8 @@ what = "the kernel from its entry to the init program of tools/kmiri (9 system c
 cwd = "DragonOS"
 tests = 1
 done = 'Power down'
+from = '^finish_scm_init'
+to = 'Power down'
 
 [suite.native]
 # On the host: the kernel's own toolchain and tree, QEMU without KVM (TCG, as
@@ -93,7 +156,5 @@ warmup = true
 cmd = '''bash $PERF_ROOT/eval/perf/dragonos-native.sh'''
 
 [suite.kmiri]
-# As the port runs it (tools/kmiri/run.sh, the initramfs configuration). The
-# build and the run are one command: the untimed first run builds.
-warmup = true
+# As the port runs it (tools/kmiri/run.sh, the initramfs configuration).
 cmd = '''bash tools/kmiri/run.sh'''
