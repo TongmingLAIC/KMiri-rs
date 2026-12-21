@@ -1,0 +1,4 @@
+interface:
+  display_name: "KMiri 内核移植"
+  short_description: "按现有内核移植规范接入新内核或板卡，验证启动路径、内存记账与硬件行为"
+  default_prompt: "用 $kmiri-port-kernel 给当前仓库的新内核接入 KMiri，跑通一条可复现的原生内核路径并说明检查范围。"
