@@ -108,3 +108,32 @@ unconditional (it changes the native build too). Not counted: native arch
 files an arch layer reuses through `#[path]` (Asterinas's `arch/miri` reuses
 x86 files), since they are unchanged. A shallow submodule lacks the upstream
 base; `--fetch` gets it.
+
+# Is a port layer free of real hardware?
+
+A kernel's port layer (`arch/miri`, `arch/kmiri`, and the KMiri board where
+there is one) uses KMiri's primitives and nothing of a real processor.
+`tool/port-neutral.py` checks it: no file of a native architecture is reused,
+no inline assembly, no name of a register, an instruction, an interrupt
+controller, a timer or an x86 port.
+
+```bash
+tool/port-neutral.py                                      # the submodules
+tool/port-neutral.py --kernel tock --tree tock=DIR --list # a checkout elsewhere, every site
+```
+
+Exit status 0 means nothing is left. `tool/port-neutral.toml` has the
+directories, the names and the exceptions. A name that the kernel's code
+outside the layer demands gets an exception with its reason:
+
+```toml
+[[allow]]
+kernel = "dragonos"
+path = "kernel/src/arch/kmiri/*"
+names = ["PortIOArch"]
+why = "the trait `CurrentPortIOArch` must implement; ports read 0, writes are ignored"
+```
+
+An exception that matches nothing is an error. The check reads the source, so
+it does not see hardware behind a neutral name, such as the address of a
+device written as a number.

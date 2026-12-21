@@ -1,0 +1,85 @@
+# Configuration of tool/port-neutral.py: where each kernel's port layer is, the
+# names of real processors and platforms that must not appear in it, and the
+# exceptions.
+#
+# A kernel:
+#   path     the submodule (--tree scans another checkout)
+#   layer    globs (`*` also matches `/`): the port layer
+#   outside  globs: files with `miri` in their path that are not the port layer
+#   native   globs: the directories of the native architectures, none of whose
+#            files the layer may use (the layer's own files do not count)
+
+[kernel.asterinas]
+path = "asterinas"
+layer = ["ostd/src/arch/miri/*", "kernel/core/src/arch/miri/*", "kernel/comps/virtio/src/transport/mmio/bus/arch/*miri*"]
+# The build tool and a machine description.
+outside = ["osdk/*", "*kmiri.toml"]
+native = ["ostd/src/arch/*/*", "kernel/core/src/arch/*/*"]
+
+[kernel.dragonos]
+path = "DragonOS"
+layer = ["kernel/src/arch/kmiri/*", "tools/kmiri/kmiri_main.rs"]
+# Machine descriptions, user programs, the package script and its target file.
+outside = ["tools/kmiri/*.toml", "tools/kmiri/*.c", "tools/kmiri/*.sh", "tools/kmiri/*.md", "tools/kmiri/*.json", "tools/kmiri/Cargo.lock"]
+native = ["kernel/src/arch/*/*"]
+
+[kernel.tock]
+path = "tock"
+layer = ["arch/kmiri/*", "chips/*kmiri*/*", "boards/*kmiri*/*"]
+# Documentation, machine descriptions, and the applications and tests that run on the boards.
+outside = ["*.md", "*kmiri.toml", "boards/*/script/*", "boards/*/ci/*", "boards/*/src/test/*", "boards/*/capsules/*"]
+native = ["arch/cortex*", "arch/riscv/*", "arch/rv*", "arch/x86/*", "chips/[!v]*", "chips/virtio-pci*", "chips/veer*",
+          "boards/qemu_*"]
+
+[kernel.blueos]
+path = "blueos/kernel"
+layer = ["kernel/kernel/src/arch/kmiri/*", "kernel/kernel/src/boards/kmiri/*"]
+# Build files and scripts, and the allocator's test under plain Miri.
+outside = ["build/*", "external/*", "kernel/kconfig/*", "kernel/allocator/tests/*"]
+native = ["kernel/kernel/src/arch/*/*", "kernel/kernel/src/boards/*/*"]
+
+# The names. An entry is a word of an identifier, in lower case (`cr3` is in
+# `read_cr3`, `Cr3Flags` and `CR3`), or several words in a row (`fs_base`);
+# `*`, `?` and `[...]` match within a word. `a0` to `a5` are not in the list:
+# they are also the usual names for the arguments of a system call. Nor are
+# `mtime` (a file's time), `ss` (a signal stack) and `arm` (to arm a timer).
+
+[[name]]
+group = "register"  # and instructions
+names = """
+rax rbx rcx rdx rsi rdi rbp rsp rip eax ebx ecx edx esi edi ebp esp eip r[89] r1[0-5]
+*rflags* *eflags* cr[02348] controlreg* xcr xcr0 xgetbv xsetbv dr[0-7] debugreg efer msr msrs rdmsr wrmsr ia32
+fs_base gs_base *fsbase* *gsbase* kernel_gs gsdata cs user_ss kernel_ss cpl dpl rpl ring[03]
+lstar cstar sfmask gdt gdtr idt idtr ldt tss ist ist[1-7] swapgs iret iretq sysret sysretq rdtsc rdtscp tsc cpuid* int3 icebp movsb stosb
+invlpg invpcid pcid lidt lgdt ltr sti cli hlt *xsave* *xrstor* xstate* xfeature* fxsave* fxrstor* x87 sse sse2 avx* popcnt rdrand* rdseed* clflush* mfence lfence
+pkru mxcsr nxe smep smap vmx vmcs vmxon ept svm sgx smi tdx tdcall tdvmcall sregs
+mstatus sstatus mie sie mip sip mtvec stvec mepc sepc mcause scause mtval stval satp mscratch sscratch
+mhartid hartid hart harts medeleg mideleg mcycle minstret mret sret ecall ebreak wfi sfence csr csrs csrr* csrw*
+pmp smepmp mseccfg napot pmpcfg* pmpaddr* sbi stimecmp mtimecmp mcounteren scounteren a[67] t[3-6] s1[01]
+cpsr spsr ttbr* mair vbar daif basepri primask svc pendsv crmd prmd tlbrentry dbar ibar
+"""
+
+[[name]]
+group = "irq-timer"  # interrupt controllers and timers
+names = "*apic* icr lvt i8259* 8259* pic plic clint msip aclint imsic aplic gic gicv* nvic systick eiointc liointc hpet pit i8253 i8254 acpi_timer pm_timer kvmclock kvm_clock pvclock"
+
+[[name]]
+group = "port"  # x86 I/O ports
+names = "inb inw inl outb outw outl in8 in16 in32 out8 out16 out32 pio io_port io_ports ioport* port_io port_read port_write port_address x86_port"
+
+[[name]]
+group = "platform"  # devices and tables of one platform
+names = "acpi madt fadt rsdp rsdt xsdt e820 multiboot* i8042 8250 *16550* *16x50* cmos isa_debug pvh kvm_para kexec semihost*"
+
+[[name]]
+group = "arch"
+names = "x86 x64 i386 i686 amd64 riscv* rv32* rv64* aarch64 arm64 armv* cortex* loongarch* loongson intel genuineintel amd authenticamd hygon*"
+
+# The exceptions: names that the kernel's code outside the layer demands.
+#
+#   [[allow]]
+#   kernel = "asterinas"
+#   path = "ostd/src/arch/miri/*"     # glob
+#   names = ["PortRead"]              # identifiers (globs) as in the source,
+#                                     # or for `reuse` the reused file
+#   why = "who demands it, and why it cannot change"
