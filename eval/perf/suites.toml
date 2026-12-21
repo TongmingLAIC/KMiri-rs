@@ -8,13 +8,13 @@
 [[suite]]
 kernel = "asterinas"
 name = "ostd-ktests"
-what = "the 220 ktests of OSTD (crate ostd) in ostd-ktests.txt, in one kernel"
+what = "the 206 ktests of OSTD (crate ostd) in ostd-ktests.txt, in one kernel"
 cwd = "asterinas/ostd"
 count = '(?P<passed>\d+) passed; (?P<failed>\d+) failed'
-# The first line both kernels print. The kernel leaves by a write to QEMU's
-# isa-debug-exit port, which only KMiri prints; natively it is the next thing
-# after the runner's last line. In between the runner frees its tree of tests.
-from = 'Found a local APIC entry in MADT'
+# The first line both kernels print. After the runner's last line it frees its
+# tree of tests, and the kernel exits: under KMiri the end of the command (only
+# a kernel that ran to its end is complete), natively the next thing.
+from = 'Initializing frame metadata for physical memory'
 begin = '^running \d+ tests in crate "ostd"'
 after = '^test result:'
 
@@ -37,11 +37,11 @@ warmup = true
 cmd = '''mkdir -p ../test/initramfs/build && for d in ext2 exfat ltp_dev nvme0n1 rootfs xfstests_scratch xfstests_test; do [ -e ../test/initramfs/build/$d.img ] || truncate -s 64M ../test/initramfs/build/$d.img; done; K= A=TCG; [ -w /dev/kvm ] && K='--qemu-args=-accel kvm' A=KVM; echo PERF-ACCEL $A; PATH=$PATH:/usr/local/qemu/bin MEM=256M CONSOLE=ttyS0 OVMF_DIR=${PERF_OVMF_DIR:-/root/ovmf/release} OSDK_LOCAL_DEV=1 cargo osdk test ${K:+"$K"} $(cat $PERF_ROOT/eval/perf/ostd-ktests.txt)'''
 
 [suite.kmiri]
-to = 'isa-debug-exit: 0x10 written'
+to = '^PERF-EXIT'
 # The options of the repository's regression (tool/full-test.sh), but one
 # kernel as natively, not a new one after each test that stops KMiri
 # (tool/ktest-sweep.py): none of these does.
-cmd = '''ln -sf /dev/null miri_debugger.log; OSDK_LOCAL_DEV=1 MIRIFLAGS="-Zkmiri-toml=$PERF_ROOT/tests/asterinas-ktest.toml -Zmiri-permissive-provenance -Zmiri-tree-borrows" cargo osdk miri $(cat $PERF_ROOT/eval/perf/ostd-ktests.txt)'''
+cmd = '''ln -sf /dev/null miri_debugger.log; OSDK_LOCAL_DEV=1 MIRIFLAGS="-Zkmiri-toml=$PERF_ROOT/tests/asterinas-ktest.toml -Zmiri-permissive-provenance -Zmiri-tree-borrows" cargo osdk miri $(cat $PERF_ROOT/eval/perf/ostd-ktests.txt) && echo PERF-EXIT'''
 
 # The two ktests that both kernels have and that make no progress for 300 s
 # under KMiri (the regression's limit): not in the list above, each here alone,
@@ -53,7 +53,7 @@ what = "one slow ktest of OSTD, page_table::test::mapping::mixed_granularity_map
 cwd = "asterinas/ostd"
 repeat = 1
 count = '(?P<passed>\d+) passed; (?P<failed>\d+) failed'
-from = 'Found a local APIC entry in MADT'
+from = 'Initializing frame metadata for physical memory'
 begin = '^running \d+ tests in crate "ostd"'
 after = '^test result:'
 
@@ -63,8 +63,8 @@ image = "asterinas/dev:0.19.0-20261012"
 cmd = '''mkdir -p ../test/initramfs/build && for d in ext2 exfat ltp_dev nvme0n1 rootfs xfstests_scratch xfstests_test; do [ -e ../test/initramfs/build/$d.img ] || truncate -s 64M ../test/initramfs/build/$d.img; done; K= A=TCG; [ -w /dev/kvm ] && K='--qemu-args=-accel kvm' A=KVM; echo PERF-ACCEL $A; PATH=$PATH:/usr/local/qemu/bin MEM=256M CONSOLE=ttyS0 OVMF_DIR=${PERF_OVMF_DIR:-/root/ovmf/release} OSDK_LOCAL_DEV=1 cargo osdk test ${K:+"$K"} ostd::mm::page_table::test::mapping::mixed_granularity_map_unmap'''
 
 [suite.kmiri]
-to = 'isa-debug-exit: 0x10 written'
-cmd = '''ln -sf /dev/null miri_debugger.log; OSDK_LOCAL_DEV=1 MIRIFLAGS="-Zkmiri-toml=$PERF_ROOT/tests/asterinas-ktest.toml -Zmiri-permissive-provenance -Zmiri-tree-borrows" timeout 3900 cargo osdk miri ostd::mm::page_table::test::mapping::mixed_granularity_map_unmap'''
+to = '^PERF-EXIT'
+cmd = '''ln -sf /dev/null miri_debugger.log; OSDK_LOCAL_DEV=1 MIRIFLAGS="-Zkmiri-toml=$PERF_ROOT/tests/asterinas-ktest.toml -Zmiri-permissive-provenance -Zmiri-tree-borrows" timeout 3900 cargo osdk miri ostd::mm::page_table::test::mapping::mixed_granularity_map_unmap && echo PERF-EXIT'''
 
 [[suite]]
 kernel = "asterinas"
@@ -73,7 +73,7 @@ what = "one slow ktest of OSTD, page_table::test::page_properties::map_preserves
 cwd = "asterinas/ostd"
 repeat = 1
 count = '(?P<passed>\d+) passed; (?P<failed>\d+) failed'
-from = 'Found a local APIC entry in MADT'
+from = 'Initializing frame metadata for physical memory'
 begin = '^running \d+ tests in crate "ostd"'
 after = '^test result:'
 
@@ -83,24 +83,25 @@ image = "asterinas/dev:0.19.0-20261012"
 cmd = '''mkdir -p ../test/initramfs/build && for d in ext2 exfat ltp_dev nvme0n1 rootfs xfstests_scratch xfstests_test; do [ -e ../test/initramfs/build/$d.img ] || truncate -s 64M ../test/initramfs/build/$d.img; done; K= A=TCG; [ -w /dev/kvm ] && K='--qemu-args=-accel kvm' A=KVM; echo PERF-ACCEL $A; PATH=$PATH:/usr/local/qemu/bin MEM=256M CONSOLE=ttyS0 OVMF_DIR=${PERF_OVMF_DIR:-/root/ovmf/release} OSDK_LOCAL_DEV=1 cargo osdk test ${K:+"$K"} ostd::mm::page_table::test::page_properties::map_preserves_page_property'''
 
 [suite.kmiri]
-to = 'isa-debug-exit: 0x10 written'
-cmd = '''ln -sf /dev/null miri_debugger.log; OSDK_LOCAL_DEV=1 MIRIFLAGS="-Zkmiri-toml=$PERF_ROOT/tests/asterinas-ktest.toml -Zmiri-permissive-provenance -Zmiri-tree-borrows" timeout 3900 cargo osdk miri ostd::mm::page_table::test::page_properties::map_preserves_page_property'''
+to = '^PERF-EXIT'
+cmd = '''ln -sf /dev/null miri_debugger.log; OSDK_LOCAL_DEV=1 MIRIFLAGS="-Zkmiri-toml=$PERF_ROOT/tests/asterinas-ktest.toml -Zmiri-permissive-provenance -Zmiri-tree-borrows" timeout 3900 cargo osdk miri ostd::mm::page_table::test::page_properties::map_preserves_page_property && echo PERF-EXIT'''
 
 [[suite]]
 kernel = "tock"
 name = "kernel-tests"
 what = "the kernel tests of nrf52840dk-test-kernel (SHA-256, HMAC-SHA256, SipHash-2-4) on the KMiri test board"
-cwd = "tock/boards/configurations/qemu_rv64_virt/qemu_rv64_virt-test-kernel-kmiri"
+cwd = "tock/boards/configurations/kmiri/kmiri-test-kernel"
 tests = 3
 done = 'All tests finished\.'
-from = 'virt" machine, initialization complete\.'
+from = ' machine, initialization complete\.'
 to = 'All tests finished\.'
 
 [suite.native]
-# QEMU as the board's native.py starts it (no application).
+# The board these tests had on QEMU's virt machine, with the same kernel
+# (tock-native.sh): KMiri's board is for a machine that only KMiri has.
 image = "asterinas/dev:0.19.0-20261012"
 warmup = true
-cmd = '''cargo build -q --release --target riscv64imac-unknown-none-elf && bash $PERF_ROOT/eval/perf/until.sh 'All tests finished\.|FAILED' 600 /usr/local/qemu/bin/qemu-system-riscv64 -machine virt -semihosting -global driver=riscv-cpu,property=smepmp,value=true -global virtio-mmio.force-legacy=false -display none -monitor none -serial stdio -bios ../../../../target/riscv64imac-unknown-none-elf/release/qemu_rv64_virt-test-kernel-kmiri'''
+cmd = '''bash $PERF_ROOT/eval/perf/tock-native.sh'''
 
 [suite.kmiri]
 warmup = true

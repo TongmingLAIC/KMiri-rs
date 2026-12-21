@@ -1,4 +1,3 @@
-ostd::arch::vm::memory::ept::test::leaf_encoding
 ostd::boot::memory_region::test::sort_full_non_overlapping
 ostd::boot::memory_region::test::into_non_overlapping_drops_usable_subpage_regions
 ostd::cpu::local::test::cpu_local
@@ -12,10 +11,6 @@ ostd::io::io_mem::test::read_write_u64
 ostd::io::io_mem::test::boundary_overlap
 ostd::io::io_mem::test::copy_to_alignment_and_sizes
 ostd::io::io_mem::test::copy_from_alignment_and_sizes
-ostd::io::io_port::allocator::test::last_region
-ostd::io::io_port::allocator::test::illegal_region
-ostd::io::io_port::allocator::test::conflict_region
-ostd::io::io_port::allocator::test::overlapping_region
 ostd::irq::top_half::test::alloc_and_free_irq
 ostd::irq::top_half::test::register_and_unregister_callback
 ostd::log::bridge::test::bridge_map_log_level
@@ -68,10 +63,6 @@ ostd::mm::frame::test::segment::segment_iter_partial_drop
 ostd::mm::frame::test::segment::segment_slice_out_of_bounds
 ostd::mm::frame::test::untyped::untyped_frame_reader_writer
 ostd::mm::frame::test::untyped::untyped_segment_reader_writer
-ostd::mm::frame::unaccepted::test::partition_units_evenly
-ostd::mm::frame::unaccepted::test::partition_units_sparse_cpus
-ostd::mm::frame::unaccepted::test::partition_units_byte_remainder
-ostd::mm::frame::unaccepted::test::partition_units_partial_byte_tail
 ostd::mm::kspace::test::manual_paddr_to_vaddr
 ostd::mm::kspace::test::kvirt_area_tracked_drop
 ostd::mm::kspace::test::kvirt_area_untracked_drop
@@ -201,15 +192,11 @@ ostd::util::id_set::id_set_tests::iter_in_bound_tuple_inclusive_exclusive
 ostd::util::id_set::id_set_tests::id_set_is_full_with_less_than_full_last_part
 ostd::util::ops::test::range_difference_a_empty
 ostd::util::ops::test::range_difference_b_empty
-ostd::util::ops::test::range_intersection_empty
 ostd::util::ops::test::range_difference_all_same
 ostd::util::ops::test::range_difference_all_empty
 ostd::util::ops::test::range_difference_contained
 ostd::util::ops::test::range_difference_left_same
 ostd::util::ops::test::range_difference_right_same
-ostd::util::ops::test::range_intersection_disjoint
-ostd::util::ops::test::range_intersection_contained
-ostd::util::ops::test::range_intersection_overlapping
 ostd::util::ops::test::range_difference_left_intersected
 ostd::util::ops::test::range_difference_right_intersected
 ostd::util::range_counter::test::add_remove_range
@@ -217,4 +204,3 @@ ostd::util::range_counter::test::add_remove_covering
 ostd::util::range_counter::test::add_remove_overlapping_end
 ostd::util::range_counter::test::add_remove_partial_overlap
 ostd::util::range_counter::test::add_remove_overlapping_beginning
-ostd::vm::gpm_space::test::guest_mapping_lifecycle
