@@ -24,14 +24,14 @@ random_injection_rate = 0.0
 random_seed = 0
 trace = true
 
-# A timer interrupt arrives while the program runs in user mode (the window of
-# `RawUserContext::run` after it turns interrupts on): it traps out of user mode
-# and `UserContext::execute` handles it with `PrivilegeLevel::User`.
+# A timer interrupt arrives while the program runs in user mode (after
+# `RawUserContext::take_interrupt` turns interrupts on, at the start of the
+# `disable_local` that it calls next): it traps out of user mode and
+# `UserContext::execute` handles it with `PrivilegeLevel::User`.
 [[irq.inject]]
-function = "ostd::arch::trap::RawUserContext::run"
-block = 15
-statement = 0
-occurrence = 1
+function = "disable_local"
+within = "RawUserContext::take_interrupt"
+block = 0
 
 [tlb]
 
