@@ -17,7 +17,7 @@
 # A rule ([[rule]], first match wins): kernel, path (glob or list), optional
 # `match` (regex searched in the marker line and the 11 lines after it; `\A`
 # is the start of the marker line), class (switch / realarch / hook / cut /
-# test), id, why. The rules name the kernel's own functions and files, not
+# test / lint), id, why. The rules name the kernel's own functions and files, not
 # KMiri primitives, except where the kernel itself calls a primitive outside
 # its arch layer (Asterinas); when the primitives are renamed such a rule stops
 # matching and the site shows as unclassified, so the table never silently
@@ -41,7 +41,6 @@ groups = [
   [["osdk/*", "Makefile", "tools/*", ".vscode/*", "*Cargo.toml", "*Cargo.lock", "*kmiri.toml"], "build"],
 ]
 
-# No rules yet: they are written when its port layer is accepted.
 [kernel.dragonos]
 path = "DragonOS"
 upstream = "https://github.com/DragonOS-Community/DragonOS.git"
@@ -87,18 +86,26 @@ groups = [
 [[rule]]
 kernel = "asterinas"
 path = "ostd/src/lib.rs"
-match = '\A[^\n]*format_args_nl|\A[^\n]*\n[^\n]*miri_print'
+match = '\A[^\n]*\n[^\n]*miri_print'
 class = "test"
 id = "A-print"
 why = "调试打印宏 miri_println!"
 
 [[rule]]
 kernel = "asterinas"
-path = "ostd/src/lib.rs"
-match = '\A[^\n]*allow\('
-class = "switch"
+path = ["ostd/src/boot/mod.rs", "ostd/src/cpu/local/static_cpu_local.rs", "ostd/src/io/mod.rs", "ostd/src/io/io_mem/*.rs", "ostd/src/mm/mod.rs", "ostd/src/mm/page_table/mod.rs"]
+match = '\A(?:\s*miri,\n(?:[^\n]*\n){0,6})?[^\n]*expect\((?:unused|dead_code)'
+class = "lint"
 id = "A-lint"
-why = "KMiri 构建不报缺文档、未使用等编译警告；不影响运行"
+why = "移植层用不到的项不报「未使用」：7 处是在上游给 RISC-V、LoongArch、ARM 的同一条标注里加上 miri，io/io_mem/util.rs 一处是新加的；不影响生成的代码"
+
+[[rule]]
+kernel = "asterinas"
+path = "ostd/src/lib.rs"
+match = '\A[^\n]*\n\s*feature\('
+class = "realarch"
+id = "A-feature"
+why = "x86 移植层用的两个语言特性，不给 KMiri 开"
 
 [[rule]]
 kernel = "asterinas"
@@ -249,6 +256,243 @@ why = "只加了一条单元测试"
 kernel = "asterinas"
 path = "kernel/libs/short-vis-path/src/args.rs"
 why = "过程宏（编译期运行）：cargo miri 下 proc-macro2 查不到源文件名，改为直接问编译器；答案相同"
+
+# ---------------------------------------------------------------- DragonOS
+[[rule]]
+kernel = "dragonos"
+path = "kernel/src/arch/mod.rs"
+class = "switch"
+id = "D-arch"
+why = "按架构选移植层：KMiri 选 arch/kmiri，不选 arch/x86_64"
+
+[[rule]]
+kernel = "dragonos"
+path = "kernel/src/lib.rs"
+match = '\A[^\n]*\n[^\n]*fn kmiri_entry'
+class = "switch"
+id = "D-entry"
+why = "KMiri 的启动入口，由 tools/kmiri 的程序调用"
+
+[[rule]]
+kernel = "dragonos"
+path = "kernel/src/process/kstack.rs"
+class = "cut"
+id = "D-stack"
+why = "内核栈是原生的 4 倍（128 KiB）：解释执行时没有内联，局部变量各占一块，32 KiB 在启动时就溢出"
+
+[[rule]]
+kernel = "dragonos"
+path = "kernel/crates/static-keys/src/lib.rs"
+class = "cut"
+id = "D-static-key"
+why = "静态分支：原生靠改写指令（内联汇编）决定走哪边，KMiri 没有机器码可改，直接读开关的值"
+
+[[rule]]
+kernel = "dragonos"
+path = "kernel/src/driver/virtio/virtio_impl.rs"
+class = "hook"
+id = "D-dma"
+why = "DMA 缓冲区交给设备/收回的通知"
+
+[[rule]]
+kernel = "dragonos"
+path = ["kernel/src/mm/allocator/buddy.rs", "kernel/src/mm/allocator/buddy/*/selftest.rs", "kernel/src/mm/allocator/bump.rs"]
+class = "hook"
+id = "D-page"
+why = "页分配器交出、收回页的通知；一个标志字段把自测自建的分配器排除在外"
+
+[[rule]]
+kernel = "dragonos"
+path = "kernel/src/mm/allocator/kernel_allocator.rs"
+class = "hook"
+id = "D-heap"
+why = "slab 堆对象生死通知"
+
+[[rule]]
+kernel = "dragonos"
+path = ["kernel/src/libs/futex/futex.rs", "kernel/src/process/idle.rs", "kernel/src/smp/init.rs"]
+match = '\A[^\n]*target_arch = "x86_64", miri\)'
+class = "switch"
+id = "D-asm"
+why = "按架构各写一份的内联汇编，KMiri 用自己的一份：futex 访问用户内存（7 个函数，照汇编翻成 Rust）、取栈指针、停住 CPU"
+
+[[rule]]
+kernel = "dragonos"
+path = "kernel/src/debug/fatal.rs"
+match = '\A[^\n]*cfg\(miri\)[^\n]*\n[^\n]*(?:hlt|cpu_stop)'
+class = "switch"
+id = "D-stop"
+why = "同 D-asm：停住 CPU"
+
+[[rule]]
+kernel = "dragonos"
+path = ["kernel/src/debug/fatal.rs", "kernel/src/driver/serial/serial8250/mod.rs", "kernel/src/libs/printk.rs", "kernel/src/mm/oom/report.rs"]
+match = '\A[^\n]*cfg\(miri\)'
+class = "switch"
+id = "D-console"
+why = "早期日志和紧急日志：别的架构写串口，KMiri 写自己的控制台"
+
+[[rule]]
+kernel = "dragonos"
+path = ["kernel/src/process/seccomp.rs", "kernel/src/process/ptrace/operation.rs", "kernel/src/perf/uprobe.rs"]
+match = '\A\s*#\[cfg\((?:not\()?miri\)?\)\]\n(?![^\n]*\{\n\s*let (?:mut )?arch )(?![^\n]*rflags)'
+class = "switch"
+id = "D-regs"
+why = "按架构取用户程序的寄存器：KMiri 的机器只有系统调用的参数和返回值、pc、栈指针、线程指针，ptrace 读别的寄存器得 0；另有一处取栈指针"
+
+[[rule]]
+kernel = "dragonos"
+path = ["kernel/src/mm/vmalloc.rs", "kernel/src/mm/vmalloc/selftest.rs"]
+match = '\A[^\n]*cfg\(miri\)'
+class = "hook"
+id = "D-vmap"
+why = "虚拟连续内存（vmalloc）映射、撤销的通知，和记在分配记录里的标志"
+
+[[rule]]
+kernel = "dragonos"
+path = ["kernel/src/mm/mod.rs", "kernel/src/mm/page.rs", "kernel/src/mm/vmalloc.rs", "kernel/src/mm/device_linear.rs"]
+match = '\A[^\n]*(?:target_arch = "|not\(miri\),)|\A[^\n]*any\(not\(target_arch'
+class = "realarch"
+id = "D-pgtable"
+why = "x86 页表的禁止执行位和大页支持（查 CPUID）：KMiri 走其它架构的写法"
+
+[[rule]]
+kernel = "dragonos"
+path = ["kernel/src/smp/init.rs", "kernel/src/debug/fatal.rs"]
+match = '\A[^\n]*not\(miri\)[^\n]*\n[^\n]*\n[^\n]*(?:x86::halt|asm!\("hlt")'
+class = "realarch"
+id = "D-stop-x86"
+why = "x86 的停机指令，KMiri 用的一份见 D-asm、D-stop"
+
+[[rule]]
+kernel = "dragonos"
+path = ["kernel/src/driver/clocksource/mod.rs", "kernel/src/driver/timers/mod.rs", "kernel/src/debug/timekeeping.rs", "kernel/src/sched/cputime.rs", "kernel/src/sched/cputime_selftest.rs", "kernel/src/rcu/selftest.rs", "kernel/src/process/kthread.rs", "kernel/src/exception/ipi.rs", "kernel/src/init/init.rs", "kernel/src/smp/init.rs"]
+match = '\A[^\n]*(?:target_arch = "|not\(miri\),)'
+class = "realarch"
+id = "D-time"
+why = "x86 的中断控制器和时钟（APIC、HPET、TSC）、KVM 的时钟和被占时间：含它们的自测；init.rs 里另有一处 Intel 硬件虚拟化（VMX）"
+
+[[rule]]
+kernel = "dragonos"
+path = ["kernel/src/sched/clock.rs", "kernel/src/time/timekeeping_selftest.rs"]
+match = '\A\s*#\[cfg\(not\(miri\)\)\]'
+class = "realarch"
+id = "D-time2"
+why = "同 D-time：只有 x86 编译的函数里的 KVM 时钟和一条 TSC 自测"
+
+[[rule]]
+kernel = "dragonos"
+path = ["kernel/src/driver/acpi/mod.rs", "kernel/src/driver/block/pmem/mod.rs", "kernel/src/driver/input/mod.rs", "kernel/src/driver/keyboard/mod.rs", "kernel/src/driver/serial/serial8250/mod.rs", "kernel/src/driver/video/mod.rs", "kernel/src/filesystem/procfs/cpuinfo.rs", "kernel/src/filesystem/vfs/read_buffer/selftest.rs", "kernel/src/init/boot.rs", "kernel/src/libs/printk.rs", "kernel/src/mm/oom/report.rs", "kernel/src/debug/fatal.rs"]
+match = '\A[^\n]*(?:target_arch = "|not\(miri\),)'
+class = "realarch"
+id = "D-pc"
+why = "PC 的设备和固件：ACPI、e820 内存表、串口 COM1、键盘鼠标、显示、CPUID、启动参数头；KMiri 的机器没有，设备从设备树来（和 riscv64 一样）"
+
+[[rule]]
+kernel = "dragonos"
+path = ["kernel/src/libs/futex/futex.rs", "kernel/src/process/idle.rs"]
+match = '\A[^\n]*(?:target_arch = "|not\(miri\),)'
+class = "realarch"
+id = "D-asm-x86"
+why = "x86 的内联汇编和读寄存器，KMiri 用的一份见 D-asm"
+
+[[rule]]
+kernel = "dragonos"
+path = "kernel/src/text_patch.rs"
+match = '\A[^\n]*(?:target_arch = "|not\(miri\),)'
+class = "realarch"
+id = "D-patch"
+why = "运行时改写内核指令：走其它架构的写法，报告不支持"
+
+[[rule]]
+kernel = "dragonos"
+path = ["kernel/src/exception/entry.rs", "kernel/src/process/syscall/mod.rs"]
+match = '\A[^\n]*(?:target_arch = "|not\(miri\),)'
+class = "realarch"
+id = "D-iobitmap"
+why = "x86 端口权限（ioperm 系统调用和切换时更新位图）"
+
+[[rule]]
+kernel = "dragonos"
+path = ["kernel/src/lib.rs", "kernel/src/mm/page/migration/selftest.rs"]
+match = '\A[^\n]*(?:target_arch = "|not\(miri\),)|\A\s*#\[cfg\(not\(miri\)\)\]'
+class = "realarch"
+id = "D-vmx"
+why = "虚拟机监视器（KVM，只有 x86-64 编译）和用到它的一条自测"
+
+[[rule]]
+kernel = "dragonos"
+path = "kernel/src/process/ptrace/mod.rs"
+match = '\A[^\n]*(?:target_arch = "|not\(miri\),)'
+class = "realarch"
+id = "D-step"
+why = "ptrace 单步（x86 标志寄存器的陷阱位）：和其它架构一样不支持"
+
+[[rule]]
+kernel = "dragonos"
+path = "kernel/src/exception/uprobe.rs"
+match = '\A\s*#\[cfg\(not\(miri\)\)\]'
+class = "realarch"
+id = "D-uprobe"
+why = "用户态探针的断点和单步异常处理：只有 x86 的异常入口会调"
+
+[[rule]]
+kernel = "dragonos"
+path = "kernel/src/process/ptrace/operation.rs"
+match = '\A\s*#\[cfg\(not\(miri\)\)\]'
+class = "realarch"
+id = "D-ptrace-x86"
+why = "ptrace 读写 FS/GS 段基址和陷阱位"
+
+[[plain]]
+kernel = "dragonos"
+path = "kernel/crates/rust-slabmalloc/src/*"
+why = "修内核的 bug（UB，KMiri 在启动时报出）：slab 拿着整页的 &mut，页里的对象却正被使用者写；改成 !Unpin，并从裸指针取引用"
+
+[[plain]]
+kernel = "dragonos"
+path = ["kernel/src/driver/base/kset.rs", "kernel/src/driver/serial/serial8250/mod.rs"]
+why = "修内核的 bug（UB，KMiri 报出）：通过共享引用派生的指针写 self_ref，改从 Arc::as_ptr 取"
+
+[[plain]]
+kernel = "dragonos"
+path = ["kernel/src/init/cmdline.rs", "kernel/src/debug/klog/loglevel.rs"]
+why = "修内核的 bug（UB，KMiri 报出）：启动参数是没有内部可变性的 static，却被写；加一个 UnsafeCell"
+
+[[plain]]
+kernel = "dragonos"
+path = "kernel/src/mm/no_init.rs"
+why = "修内核的 bug（UB，KMiri 报出）：从共享引用取页地址再写，改用 addr_of_mut!"
+
+[[plain]]
+kernel = "dragonos"
+path = "kernel/src/exception/extable.rs"
+why = "修内核的 bug（UB，KMiri 报出）：对异常表末尾之后的符号取引用，改用 &raw const"
+
+[[plain]]
+kernel = "dragonos"
+path = "kernel/src/driver/char/virtio_console.rs"
+why = "修内核的 bug：virtio 控制台的中断处理从不应答设备（规范要求应答；virtio-mmio 设备会一直拉着中断线）"
+
+[[plain]]
+kernel = "dragonos"
+path = "kernel/src/libs/align.rs"
+why = "KMiri 用的较新编译器没有 core::ptr::Unique，改用 NonNull，并补上同样的 Send/Sync"
+
+[[plain]]
+kernel = "dragonos"
+path = "kernel/src/driver/virtio/virtio_impl.rs"
+why = "只把分配结果先存进变量、把方向的计算提前，好发通知；行为不变"
+
+[[plain]]
+kernel = "dragonos"
+path = "kernel/src/process/ptrace/operation.rs"
+why = "PTRACE_GET_SYSCALL_INFO 改从 UserRegsStruct 取寄存器，不直接读 x86 的陷阱帧；取到的是同样的字段"
+
+[[plain]]
+kernel = "dragonos"
+path = "kernel/src/process/seccomp.rs"
+why = "改调各架构都有的 get_syscall_return()，x86-64 上读的仍是 rax"
 
 # ---------------------------------------------------------------- Tock
 [[rule]]

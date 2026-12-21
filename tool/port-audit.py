@@ -49,9 +49,9 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CLASSES = ["switch", "realarch", "hook", "cut", "test"]
+CLASSES = ["switch", "realarch", "hook", "cut", "test", "lint"]
 CLASS_ZH = {"switch": "切换点", "realarch": "排除真机架构的条件", "hook": "记账通知钩子", "cut": "硬件裁剪或逻辑改动",
-            "test": "测试调试", "unclassified": "未归类", "n/a": "—"}
+            "test": "测试调试", "lint": "只影响警告的标注", "unclassified": "未归类", "n/a": "—"}
 GROUP_ZH = {"arch": "arch 层", "entry": "入口/板级", "build": "构建与工具",
             "docs": "文档", "tests": "测试与夹具", "code": "arch 外代码", "ignore": "忽略"}
 
@@ -87,10 +87,10 @@ def base_of(name, k, repo, fetch):
 
 def marker_re(k):
     # A configuration test: cfg(...), cfg_attr(...), cfg!(...), a part of one on
-    # a line of its own (all(...), any(...), not(...)) or a Cargo target table,
-    # naming one of the kernel's KMiri markers.
+    # a line of its own (all(...), any(...), not(...), a bare `miri,`) or a Cargo
+    # target table, naming one of the kernel's KMiri markers.
     words = "|".join(k.get("markers", [r"\bmiri\b"]))
-    return re.compile(r"(\b(cfg(_attr)?!?|all|any|not)\s*\(|target\.')[^\n]*(" + words + ")")
+    return re.compile(r"(\b(cfg(_attr)?!?|all|any|not)\s*\(|target\.')[^\n]*(" + words + r")|^\s*miri,?\s*$")
 
 
 def added_lines(repo, base, path):
