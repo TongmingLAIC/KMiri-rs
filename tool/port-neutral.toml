@@ -89,6 +89,9 @@ names = "x86 x64 i386 i686 amd64 riscv* rv32* rv64* aarch64 arm64 armv* cortex* 
 #   names = ["PortRead"]              # identifiers (globs) as in the source,
 #                                     # or for `reuse` the reused file
 #   why = "who demands it, and why it cannot change"
+#
+# "Who demands it" is a line that the kernel had before the port, as `git blame`
+# from the upstream base shows. A line that the port added can call another name.
 
 # Asterinas calls the clock of the CPU by the name that x86 gives it, on every
 # architecture (`ostd/src/arch/{riscv,loongarch,arm}/mod.rs` have the two, too).
@@ -110,7 +113,7 @@ why = "called by kernel/core/comps/time/src/tsc.rs:9 and kernel/core/src/sched/s
 kernel = "asterinas"
 path = "ostd/src/arch/miri/boot/mod.rs"
 names = ["acpi_arg", "BootloaderAcpiArg"]
-why = "the field acpi_arg of EarlyBootInfo, ostd/src/boot/mod.rs:100, and its type, ostd/src/boot/mod.rs:60"
+why = "the field acpi_arg of EarlyBootInfo, ostd/src/boot/mod.rs:101, and its type, ostd/src/boot/mod.rs:61"
 
 # Empty traits: the drivers bound their register types by them, whether the
 # registers are in memory or behind I/O ports.
@@ -127,4 +130,4 @@ why = "imported as ostd::arch::device::io_port::{PortRead, PortWrite} by kernel/
 kernel = "blueos"
 path = "external/rust/patches/semihosting-*/*kmiri*.patch"
 names = ["semihosting-*"]
-why = "the directory of a crate's patches has the crate's name; used by kernel/kernel/src/lib.rs:98 (output), :992 (command line) and kernel/kernel/src/coverage.rs:16"
+why = "the directory of a crate's patches has the crate's name; used by kernel/kernel/src/lib.rs:98 and kernel/kernel/src/coverage.rs:16"
