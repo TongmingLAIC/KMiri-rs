@@ -7,7 +7,10 @@ Runs `cargo osdk miri [TEST ...]` in CRATE_DIR (all tests if none are given).
 KMiri stops the whole kernel at the first Undefined Behavior or unsupported
 operation, while natively only that test would fail. So when the kernel dies
 inside a test, or a test makes no progress for PER_TEST seconds, that test is
-recorded and the sweep starts a new kernel.
+recorded and the sweep starts a new kernel. Before the first test and after
+the last one (once `test result:` is printed) the limit is BUILD_TIMEOUT: the
+runner then frees its tree of all tests and the list of names it was given,
+which takes minutes under KMiri when they are long.
 
 Natively one kernel runs every test in the order the runner lists them
 (`KTEST_LIST` lines), and a test may rely on state that an earlier test set up
@@ -34,6 +37,7 @@ PER_TEST = int(os.environ.get("PER_TEST", "300"))
 BUILD_TIMEOUT = int(os.environ.get("BUILD_TIMEOUT", "1500"))
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 TEST_LINE = re.compile(r"^test (\S+) \.\.\.(.*)$", re.M)
+RESULT_LINE = re.compile(r"^test result:", re.M)
 
 
 def run(crate_dir, out_dir, names, idx):
@@ -49,11 +53,12 @@ def run(crate_dir, out_dir, names, idx):
         last, last_t, state = None, time.time(), "done"
         while p.poll() is None:
             time.sleep(3)
-            started = TEST_LINE.findall(read(log))
-            mark = (len(started), started[-1][0] if started else None)
+            text = read(log)
+            started, ended = TEST_LINE.findall(text), bool(RESULT_LINE.search(text))
+            mark = (len(started), started[-1][0] if started else None, ended)
             if mark != last:
                 last, last_t = mark, time.time()
-            if time.time() - last_t > (PER_TEST if started else BUILD_TIMEOUT):
+            if time.time() - last_t > (PER_TEST if started and not ended else BUILD_TIMEOUT):
                 os.killpg(p.pid, signal.SIGKILL)
                 p.wait()
                 state = "stuck"
