@@ -25,12 +25,14 @@ impl PodOnce for Three {}
 
 #[ostd::ktest::miri_main]
 fn kernel_main() {
+    // The registers of a virtio-mmio slot (`kmiri.toml`).
     let io = IoMem::acquire(0xfeb0_0000..0xfeb0_1000).unwrap();
 
     // Control: supported 4-byte single accesses succeed.
-    let val = io.read_once::<u32>(0).unwrap();
-    assert_eq!(val, 0);
-    io.write_once::<u32>(0, &0x1234_5678u32).unwrap();
+    let magic = io.read_once::<u32>(0).unwrap();
+    assert_eq!(magic, u32::from_le_bytes(*b"virt"));
+    const DEVICE_FEATURES_SEL: usize = 0x14;
+    io.write_once::<u32>(DEVICE_FEATURES_SEL, &0u32).unwrap();
     ostd::miri_println!("iomem-podonce-size: control ok");
 
     // Trigger: unsupported 3-byte PodOnce read_once.

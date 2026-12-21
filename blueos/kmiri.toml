@@ -20,12 +20,6 @@ __sys_stack_start = 0x80b43000
 __sys_stack_end = 0x80bc3000
 _end = 0x80bc3000
 
-# Interrupts come from the CLINT below.
-[irq]
-enabled = true
-# Harts leave reset with interrupts masked (mstatus.MIE = 0).
-enabled_at_start = false
-
 # DRAM after the image is the pool of the kernel allocator: the buddy
 # allocator puts its page descriptors at `_end` and manages the pages up to the
 # end of DRAM. The kernel announces each block it hands out
@@ -34,32 +28,6 @@ enabled_at_start = false
 name = "Dram"
 base_addr = 0x80bc3000
 size = 0x743d000
-
-# NS16550 console: the memory keeps references to the register block valid;
-# volatile accesses to the registers go to the 16550 model.
-[[kalloc]]
-name = "Uart0"
-base_addr = 0x10000000
-size = 0x100
-align = 0x100
-
-[[uart16550]]
-base_addr = 0x10000000
-# Its interrupt line is PLIC source 10, as on QEMU's `virt`.
-irq = 10
-
-# PLIC (qemu_riscv64 layout), for the board's PLIC driver and the UART's
-# interrupt: the memory keeps references to the register block valid; volatile
-# accesses to the registers go to the PLIC model, which drives the external
-# interrupt of hart 0 (the board enables the UART's source on hart 0 only).
-[[kalloc]]
-name = "Plic"
-base_addr = 0x0c000000
-size = 0x200008
-align = 0x4
-
-[plic]
-base_addr = 0x0c000000
 
 # Section tables the linker script bounds with start/end symbols. The
 # interpreter lays out every static placed in the section as one array.
@@ -73,17 +41,10 @@ name = ".bk_app_array"
 start = "__bk_app_array_start"
 end = "__bk_app_array_end"
 
-# CLINT (qemu_riscv64 layout): msip, mtimecmp and mtime of the native clock
-# and IPI drivers. The memory keeps references to the register block valid;
-# volatile accesses to the registers go to the CLINT model.
-[[kalloc]]
-name = "Clint"
-base_addr = 0x2000000
-size = 0x10000
-align = 0x10000
-
-[clint]
-base_addr = 0x2000000
+# A basic block takes 100 ns of virtual time: one tick of the 10 MHz timer of
+# QEMU's `virt`.
+[clock]
+nanos_per_basic_block = 100
 
 # Two harts, as CONFIG_NUM_CORES in the kmiri defconfig (native qemu_riscv64:
 # 32); see the board for how they start.

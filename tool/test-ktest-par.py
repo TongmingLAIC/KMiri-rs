@@ -34,7 +34,6 @@ for t in [t for t in tests if not names or t in names]:
         print(f"KTEST_PANIC {t} :: assertion failed", flush=True)
         continue
     print(" ok", flush=True)
-print("power off: Success", flush=True)
 '''
 
 

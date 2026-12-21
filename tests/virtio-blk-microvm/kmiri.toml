@@ -4,23 +4,15 @@ page_table = true
 total_mem_size = 0x800_0000
 
 [irq]
-enabled = true
-# The boot CPU leaves reset with interrupts masked, as on the hardware.
-enabled_at_start = false
 tick_interval_basic_blocks = 20000
 inject_at_basic_blocks = []
 random_injection_rate = 0.0
 random_seed = 0
 trace = false
 
-[ioapic]
-
-[acpi]
-
-# QEMU microvm's first virtio-mmio slot, on GSI 16. The device completes a
-# request 1000 ticks after the driver notifies it.
-[virtio_blk]
-mmio_base = 0xfeb0_0000
+# The device completes a request 1000 ns after the driver notifies it.
+[[virtio_blk]]
+base_addr = 0xfeb0_0000
 capacity_sectors = 8
 irq = 16
 delay = 1000
@@ -28,16 +20,7 @@ delay = 1000
 # Every CPU has a TLB: the kernel must flush the mappings it changes.
 [tlb]
 
-# COM1, the serial port of a PC: the console of the kernel.
-[[uart16550]]
-port_base = 0x3f8
-
 # What the linker script collects into arrays, between a start and an end symbol.
-[[link_section]]
-name = ".sensitive_io_ports"
-start = "__sensitive_io_ports_start"
-end = "__sensitive_io_ports_end"
-
 [[link_section]]
 name = ".ex_table"
 start = "__ex_table"
@@ -47,18 +30,3 @@ end = "__ex_table_end"
 name = ".init_array"
 start = "__sinit_array"
 end = "__einit_array"
-
-# QEMU's isa-debug-exit device, through which the kernel powers the machine
-# off, and the hypervisor leaves of CPUID, by which the kernel knows of it.
-[isa_debug_exit]
-iobase = 0xf4
-iosize = 4
-
-[cpuid]
-hypervisor = true
-
-# The local APIC of each CPU, whose timer ticks the kernel.
-[lapic]
-
-# The PIT of a PC, against which the kernel calibrates the local APIC timer.
-[pit]

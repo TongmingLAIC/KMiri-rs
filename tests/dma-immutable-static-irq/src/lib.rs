@@ -6,8 +6,7 @@
 //! `dma-immutable-static` polls a device that completes a request inside the
 //! MMIO write that notifies it. Here, as on real hardware, the device
 //! (`delay` in `kmiri.toml`) completes the request later, on its own, and then
-//! raises its interrupt line, which reaches the CPU through the I/O APIC
-//! (GSI 16, as for QEMU microvm's first virtio-mmio slot). The driver waits
+//! raises its interrupt line (16, see `kmiri.toml`). The driver waits
 //! for that interrupt.
 //!
 //! - Control: a read request into `DmaCoherent` memory completes, the
@@ -32,10 +31,10 @@ use ostd::{
     mm::{HasPaddr, VmIo, VmIoOnce, dma::DmaCoherent},
 };
 
-/// QEMU microvm's first virtio-mmio slot.
+/// The registers of the device in `kmiri.toml`.
 const VIRTIO_MMIO: core::ops::Range<usize> = 0xfeb0_0000..0xfeb0_0200;
-/// The I/O APIC input that QEMU microvm wires that slot to.
-const VIRTIO_MMIO_GSI: u32 = 16;
+/// The interrupt line of the device in `kmiri.toml`.
+const VIRTIO_MMIO_LINE: u32 = 16;
 /// On x86-64 OSTD links the kernel image at this fixed offset from its
 /// physical address (`KERNEL_CODE_BASE_VADDR` in `ostd/src/mm/kspace`).
 const KERNEL_IMAGE_OFFSET: usize = 0xffff_ffff_8000_0000;
@@ -72,7 +71,7 @@ impl Blk {
         let mut irq = IRQ_CHIP
             .get()
             .unwrap()
-            .map_gsi_pin_to(IrqLine::alloc().unwrap(), VIRTIO_MMIO_GSI)
+            .map_line_to(VIRTIO_MMIO_LINE, IrqLine::alloc().unwrap())
             .unwrap();
         let irq_regs = regs.clone();
         irq.on_active(move |_| {

@@ -13,7 +13,7 @@ one function, each in a run of its own:
    with --hold, holds back until then) one interrupt at that point.
 3. OUT_DIR/results.tsv has one line per point: block, statement, source
    location, how often the injection fired, the outcome (`ok`, `ub`, `panic`,
-   `unsupported`, `timeout`) and the first line of the report.
+   `unsupported`, `blocked`, `timeout`) and the first line of the report.
 
 That covers every way a single interrupt can fall into the function on the
 path this program takes. It says nothing about other paths or about two
@@ -31,8 +31,11 @@ Options:
                     the others whose paths contain it (its closures)
   --occurrence N    inject when the point is reached for the Nth time
                     (default 1)
-  --vector V        the interrupt vector (default: the timer's)
-  --hold            hold the machine's own interrupts of that vector back
+  --source S        the interrupt: `timer` (the default; it falls at a point
+                    only while the timer is on), `ipi` (only with --hold: one
+                    that no CPU sent cannot arrive) or the number of a
+                    device's interrupt line
+  --hold            hold the machine's own interrupts of that source back
                     until the point is reached (`mode = "hold"`)
   --max-hold-steps N   with --hold: give up holding after N steps
   --points FILE     skip step 1: FILE has a `BLOCK STATEMENT` pair per line
@@ -56,7 +59,7 @@ def with_irq(toml, lines):
     """`toml` with `lines` added to its `[irq]` table (which it gets if it has none)."""
     if re.search(r"(?m)^\[irq\]\s*$", toml):
         return re.sub(r"(?m)^\[irq\]\s*$", "[irq]\n" + lines, toml, count=1)
-    return toml + "\n[irq]\nenabled = true\n" + lines + "\n"
+    return toml + "\n[irq]\n" + lines + "\n"
 
 
 def run(args, workdir, toml_path, log_path):
@@ -78,6 +81,11 @@ def outcome(rc, log_path):
     m = re.search(r"(?m)^error: (unsupported operation: .*)$", text)
     if m:
         return injected, "unsupported", m.group(1)
+    # A device's access to memory that the kernel did not hand to it, on a
+    # machine that translates device addresses.
+    m = re.search(r"(?m)^error: (device access blocked by address translation: .*)$", text)
+    if m:
+        return injected, "blocked", m.group(1)
     if rc is None:
         return injected, "timeout", ""
     if rc != 0:
@@ -92,7 +100,8 @@ def main():
     for name in ("--dir", "--toml", "--function"):
         ap.add_argument(name, required=True)
     ap.add_argument("--occurrence", type=int, default=1)
-    ap.add_argument("--vector", type=int)
+    ap.add_argument("--source", type=lambda s: s if s in ("timer", "ipi") else int(s),
+                    default="timer")
     ap.add_argument("--hold", action="store_true")
     ap.add_argument("--exact", action="store_true")
     ap.add_argument("--max-hold-steps", type=int)
@@ -102,6 +111,8 @@ def main():
     ap.add_argument("-j", type=int, default=4)
     ap.add_argument("--timeout", type=int, default=1200)
     args = ap.parse_args()
+    if args.source == "ipi" and not args.hold:
+        ap.error("--source ipi needs --hold: an IPI that no CPU sent cannot arrive")
     out = os.path.abspath(args.out)
     os.makedirs(out + "/runs")
     base = open(args.toml).read()
@@ -146,7 +157,8 @@ def main():
 
     inject = "".join(f"{k} = {v}\n" for k, v in (
         ("exact", "true" if args.exact else None),
-        ("occurrence", args.occurrence), ("vector", args.vector),
+        ("occurrence", args.occurrence),
+        ("source", args.source if isinstance(args.source, int) else f'"{args.source}"'),
         ("mode", '"hold"' if args.hold else None), ("max_hold_steps", args.max_hold_steps),
     ) if v is not None)
     results, lock, todo = {}, threading.Lock(), list(points)

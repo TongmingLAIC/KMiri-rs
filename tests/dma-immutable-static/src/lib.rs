@@ -3,8 +3,8 @@
 //! an immutable static, when no IOMMU restricts its DMA.
 //!
 //! The kernel drives the virtio block device that `kmiri.toml` adds at
-//! 0xfeb00000, as QEMU microvm has one there, with nothing but safe OSTD
-//! APIs: `IoMem::acquire` for its registers and `DmaCoherent` for its rings.
+//! 0xfeb00000 with nothing but safe OSTD APIs: `IoMem::acquire` for its
+//! registers and `DmaCoherent` for its rings.
 //!
 //! - Control: a read request into `DmaCoherent` memory completes, and the
 //!   buffer holds the disk's bytes.
@@ -24,7 +24,7 @@ use ostd::{
     mm::{HasPaddr, VmIo, VmIoOnce, dma::DmaCoherent},
 };
 
-/// QEMU microvm's first virtio-mmio slot.
+/// The registers of the device in `kmiri.toml`.
 const VIRTIO_MMIO: core::ops::Range<usize> = 0xfeb0_0000..0xfeb0_0200;
 /// On x86-64 OSTD links the kernel image at this fixed offset from its
 /// physical address (`KERNEL_CODE_BASE_VADDR` in `ostd/src/mm/kspace`).

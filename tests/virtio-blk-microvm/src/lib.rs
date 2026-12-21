@@ -1,20 +1,14 @@
 //! Asterinas' own virtio block driver (`aster-virtio`) drives the virtio block
-//! device of `kmiri.toml` through its interrupt, as on QEMU microvm:
+//! device of `kmiri.toml` through its interrupt:
 //!
-//! - The component system initializes the drivers. `aster-virtio` scans
-//!   microvm's virtio-mmio slots, as there is one I/O APIC (from the ACPI
-//!   MADT), with GSIs 16 to 23, finds the block device in the first slot, and
-//!   maps GSI 16 to an IRQ line.
+//! - The component system initializes the drivers. `aster-virtio` finds the
+//!   block device in the machine's list of devices and maps its interrupt line
+//!   to an IRQ line.
 //! - A read of block 0 through `aster-block` goes to the device; the device
-//!   completes it later, on its own, and raises GSI 16; the driver's interrupt
-//!   handler completes the bio, which wakes the reader.
+//!   completes it later, on its own, and raises its interrupt line; the
+//!   driver's interrupt handler completes the bio, which wakes the reader.
 //!
 //! Expected: "virtio-blk-microvm: read ok", and the kernel powers off.
-//!
-//! With `misrouted.toml`, which wires the device's line to GSI 17 instead,
-//! the completion interrupt never reaches the driver, the read never
-//! completes, and the kernel reports "the read did not complete" and powers
-//! off with failure.
 #![no_std]
 #![deny(unsafe_code)]
 #![feature(format_args_nl)]
@@ -36,8 +30,8 @@ use ostd::{
     task::{Task, TaskOptions},
 };
 
-/// Timer interrupts so far: the periodic timer of `kmiri.toml`, as the local
-/// APIC timer natively, every 20000 basic blocks.
+/// Timer interrupts so far: the periodic timer of `kmiri.toml`, every 20000
+/// basic blocks.
 static TICKS: AtomicU32 = AtomicU32::new(0);
 /// The device completes the read 1000 basic blocks after it is notified, long
 /// before this many timer interrupts arrive.

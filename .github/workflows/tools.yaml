@@ -20,3 +20,11 @@ jobs:
 
       - name: Self-test of the check in native order of tool/ktest-par.py with a fake kernel
         run: python3 tool/test-ktest-par.py
+
+  port-neutral:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Self-test of tool/port-neutral.py on a made-up kernel
+        run: python3 tool/test-port-neutral.py

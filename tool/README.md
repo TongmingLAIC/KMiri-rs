@@ -73,9 +73,10 @@ tool/irq-sweep.py --dir tests/vmspace-activate-irq --toml base.toml \
 
 `base.toml` is the test's `kmiri.toml` without its own injection
 (`random_injection_rate = 0.0`). `OUT/results.tsv` has one line per point.
-With `--hold --vector V`, the machine's own interrupts of that vector (an IPI,
-a device interrupt) are held back until the point instead. See the head of the
-script for all options.
+The interrupt is the timer's by default, and `--source` names another: a
+device's line by its number, or `ipi`. With `--hold`, the machine's own
+interrupts of that source are held back until the point instead. See the head
+of the script for all options.
 
 The sweep covers every way a single interrupt can fall into the function on
 the path the program takes. It says nothing about other paths or about two
@@ -86,14 +87,18 @@ interrupts.
 `tool/port-audit.py` compares each kernel fork (the submodule as checked out)
 with the upstream commit it is based on (`tool/port-audit.toml`) and prints
 the port table: the arch layer's files and lines, the entry/board crates,
-and every `cfg(miri)` the fork added outside the arch layer, each put into
-one of four classes by the rules in the same file:
+and every line outside the arch layer where the fork tests the KMiri
+configuration, each put into one of six classes by the rules in the same file:
 
-- switch: the arch layer or the KMiri entry is selected here;
+- switch: the arch layer, the KMiri entry, or KMiri's version of a function that
+  the kernel has once per architecture is selected here;
+- realarch: a condition of the kernel's own that selects one real architecture;
+  KMiri is taken out of it and goes where the other architectures go;
 - hook: a bookkeeping notification at an allocator or DMA boundary (a no-op
   natively);
 - cut: a hardware cut or a logic change;
-- test: tests and debugging aids.
+- test: tests and debugging aids;
+- lint: an attribute that only silences a warning.
 
 ```bash
 git submodule update --init asterinas DragonOS tock blueos/kernel
@@ -101,10 +106,38 @@ tool/port-audit.py --md OUT.md --tsv OUT.tsv   # table on stdout, sites in OUT
 tool/port-audit.py --kernel tock --fetch       # base = merge base with upstream
 ```
 
-A site no rule covers is reported as unclassified and the script exits with
-status 1: add a rule (with the reason) to `tool/port-audit.toml`. Changed
-code outside the arch layer in a hunk without any marker is counted as
-unconditional (it changes the native build too). Not counted: native arch
-files an arch layer reuses through `#[path]` (Asterinas's `arch/miri` reuses
-x86 files), since they are unchanged. A shallow submodule lacks the upstream
-base; `--fetch` gets it.
+Changed code outside the arch layer in a hunk without any marker is counted as
+unconditional: it changes the native build too, and `[[plain]]` in the config
+gives the reason for each such file. A site without a rule, a file without a
+reason, and a rule that matches nothing make the script exit with status 1:
+decide, and write the reason into `tool/port-audit.toml`. A shallow submodule
+lacks the upstream base; `--fetch` gets it.
+
+# Is a port layer free of real hardware?
+
+A kernel's port layer (`arch/miri`, `arch/kmiri`, and the KMiri board where
+there is one) uses KMiri's primitives and nothing of a real processor.
+`tool/port-neutral.py` checks it: no file of a native architecture is reused,
+no inline assembly, no name of a register, an instruction, an interrupt
+controller, a timer or an x86 port.
+
+```bash
+tool/port-neutral.py                                      # the submodules
+tool/port-neutral.py --kernel tock --tree tock=DIR --list # a checkout elsewhere, every site
+```
+
+Exit status 0 means nothing is left. `tool/port-neutral.toml` has the
+directories, the names and the exceptions. A name that the kernel's code
+outside the layer demands gets an exception with its reason:
+
+```toml
+[[allow]]
+kernel = "dragonos"
+path = "kernel/src/arch/kmiri/*"
+names = ["PortIOArch"]
+why = "the trait `CurrentPortIOArch` must implement; ports read 0, writes are ignored"
+```
+
+An exception that matches nothing is an error. The check reads the source, so
+it does not see hardware behind a neutral name, such as the address of a
+device written as a number.

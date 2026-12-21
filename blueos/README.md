@@ -8,9 +8,11 @@ so that undefined behavior in kernel code is reported where it happens.
   ([KMiri-rs/vivoblueos-kernel](https://github.com/KMiri-rs/vivoblueos-kernel)).
   The kernel's own allocator runs unchanged; at its boundary the kernel tells
   KMiri which blocks it hands out (`kernel/kernel/src/allocator/notify.rs`).
-- `kmiri.toml`: the KMiri machine: the `qemu_riscv64` memory map, the heap as a
-  `[[pool]]`, the NS16550 console and the PLIC its interrupt goes through, the
-  CLINT, the link-section tables.
+- `kmiri.toml`: the KMiri machine: 2 CPUs, the RAM and the image's place in it
+  as on `qemu_riscv64`, the heap as a `[[pool]]`, the link-section tables. The
+  board has no device: its console, its timer and the interrupts between CPUs
+  are primitives of KMiri (`kernel/kernel/src/arch/kmiri`,
+  `kernel/kernel/src/boards/kmiri`).
 - `std/blueos-std.patch`: BlueOS's patch to the Rust standard library for its
   target, against the library of nightly-2026-11-16. `@BLUEOS_LIBC@` stands for
   the kernel's `libs/libc`.
@@ -51,7 +53,7 @@ stops at the first one (two data races and a failing test).
 KMiri stops at the first undefined behavior or unsupported operation, so a run
 of all tests ends at the first such test and hides the ones after it. The
 kernel can run a single test instead: it reads a libtest-style selection from
-the semihosting command line, which `BLUEOS_MIRI_TEST_FILTER` sets (e.g.
+its command line, which `BLUEOS_MIRI_TEST_FILTER` sets (e.g.
 `BLUEOS_MIRI_TEST_FILTER="--exact tests::stress_trap" ./run.sh test`).
 
 ```sh
@@ -96,9 +98,8 @@ calls the test binary's `main` through `extern "C"`, but
 all 27 tests pass, with the output of the native run apart from thread
 interleaving, times and the per-CPU lines of `/proc/stat` (2 cores instead of
 32). `test_uart` writes more than the serial driver's 512-byte transmit
-buffer; the driver enables the transmit interrupt, which KMiri delivers
-through the PLIC 35 times, but it also drains the buffer itself while the
-UART accepts bytes, so the tests pass without the interrupt as well.
+buffer: the driver drains it itself, as KMiri's console takes every byte at
+once and has no transmit interrupt.
 
 ## Release build
 
@@ -131,12 +132,15 @@ its own stack slot; natively all four pass.
 
 ## Differences from native `qemu_riscv64`
 
-Listed in the descriptions of the board
-([KMiri-rs/vivoblueos-kernel#25](https://github.com/KMiri-rs/vivoblueos-kernel/pull/25),
-[#26](https://github.com/KMiri-rs/vivoblueos-kernel/pull/26),
-[#27](https://github.com/KMiri-rs/vivoblueos-kernel/pull/27)): 2 cores
-instead of 32; clock and software interrupts come from KMiri's CLINT model,
-which has no `mie` register and resets `mtimecmp` to the maximum; KMiri's PLIC
-model drives the external interrupt of hart 0 only, the one the board enables
-the UART on.
+2 cores instead of 32. The architecture layer and the board call KMiri's
+primitives only and have no code of a real processor or device in them:
+
+- the timer counts in nanoseconds instead of the 10 MHz ticks of `virt`;
+- the serial port takes every byte at once, receives nothing and has no
+  interrupt, so the driver's receive and transmit interrupt handlers do not run;
+- the interrupt entry is a Rust function that KMiri calls; the trap entry and
+  the context switch, assembly natively, are not interpreted;
+- the kernel starts its other cores itself, where natively all of them enter
+  `_start`.
+
 Stacked Borrows is off by default (`KMIRI_FLAGS`).

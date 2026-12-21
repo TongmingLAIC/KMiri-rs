@@ -2,39 +2,25 @@ page_table = true
 total_mem_size = 0x400_0000
 
 [irq]
-enabled = true
-# The boot CPU leaves reset with interrupts masked, as on the hardware.
-enabled_at_start = false
 tick_interval_basic_blocks = 20000
 inject_at_basic_blocks = []
 random_injection_rate = 0.0
 random_seed = 0
 trace = false
 
-[ioapic]
-
-[acpi]
-
-# QEMU q35's PCI host bridge, with the defaults: the configuration space at
-# 0xb0000000, 64-bit BARs from 0xfe000000, 32-bit ones from 0xfebd0000. The
-# configuration space covers bus 0 only (1 MiB), as the devices are all there;
-# `buses = 256` gives QEMU's 256 MiB, which Asterinas maps whole, taking tens of
-# minutes more under KMiri.
-[pci]
-
-# A virtio keyboard in slot 10 of the q35 machine, as `-device
-# virtio-keyboard-pci` of Asterinas' TDX test scheme (`tools/qemu_args.sh`).
+# A virtio keyboard, as in Asterinas' TDX test scheme (`tools/qemu_args.sh`).
 # "a" goes down once the kernel has printed the first line, and up once it
 # has printed the second.
-[[virtio_keyboard_pci]]
-slot = 10
+[[virtio_keyboard]]
+base_addr = 0x1000_1000
+irq = 1
 
-[[virtio_keyboard_pci.input]]
+[[virtio_keyboard.input]]
 after = "virtio-keyboard-q35: type a key\n"
 key = "a"
 down = true
 
-[[virtio_keyboard_pci.input]]
+[[virtio_keyboard.input]]
 after = "virtio-keyboard-q35: let the key go\n"
 key = "a"
 down = false
@@ -42,16 +28,7 @@ down = false
 # Every CPU has a TLB: the kernel must flush the mappings it changes.
 [tlb]
 
-# COM1, the serial port of a PC: the console of the kernel.
-[[uart16550]]
-port_base = 0x3f8
-
 # What the linker script collects into arrays, between a start and an end symbol.
-[[link_section]]
-name = ".sensitive_io_ports"
-start = "__sensitive_io_ports_start"
-end = "__sensitive_io_ports_end"
-
 [[link_section]]
 name = ".ex_table"
 start = "__ex_table"
@@ -61,18 +38,3 @@ end = "__ex_table_end"
 name = ".init_array"
 start = "__sinit_array"
 end = "__einit_array"
-
-# QEMU's isa-debug-exit device, through which the kernel powers the machine
-# off, and the hypervisor leaves of CPUID, by which the kernel knows of it.
-[isa_debug_exit]
-iobase = 0xf4
-iosize = 4
-
-[cpuid]
-hypervisor = true
-
-# The local APIC of each CPU, whose timer ticks the kernel.
-[lapic]
-
-# The PIT of a PC, against which the kernel calibrates the local APIC timer.
-[pit]

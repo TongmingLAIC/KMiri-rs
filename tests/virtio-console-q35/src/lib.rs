@@ -1,16 +1,15 @@
 //! Asterinas' own virtio console driver (`aster-virtio`) drives the console
-//! of `kmiri.toml` on virtio-pci, as on QEMU q35, Asterinas' default test
-//! machine:
+//! of `kmiri.toml`:
 //!
-//! - `aster-virtio` finds the device (1af4:1043) in slot 10, negotiates the
-//!   features (it leaves `VIRTIO_CONSOLE_F_MULTIPORT` out), sets up the
-//!   receive and transmit queues of port 0 and their MSI-X vectors, and
-//!   registers the device with `aster-console`.
+//! - `aster-virtio` finds the device in the machine's list of devices,
+//!   negotiates the features (it leaves `VIRTIO_CONSOLE_F_MULTIPORT` out), sets
+//!   up the receive and transmit queues of port 0, and registers the device
+//!   with `aster-console`.
 //! - `send` puts bytes in the transmit queue: the device writes them to the
 //!   output.
 //! - The device has the input "ping\n". The driver offers a receive buffer of
-//!   one byte at a time; the device fills it and sends the MSI-X message, and
-//!   the driver's interrupt handler passes the byte to the callback.
+//!   one byte at a time; the device fills it and raises its interrupt line,
+//!   and the driver's interrupt handler passes the byte to the callback.
 //!
 //! Expected: "sent through the virtio console" on the output,
 //! "virtio-console-q35: received ok", and the kernel powers off.

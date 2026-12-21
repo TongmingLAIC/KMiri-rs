@@ -1,0 +1,22 @@
+page_table = true
+total_mem_size = 0x200_0000
+
+# A virtio-mmio slot without a device, for the accesses of supported sizes: only
+# addresses of devices can be accessed besides RAM.
+[[virtio_mmio_empty]]
+base_addr = 0xfeb0_0000
+irq = 16
+
+# Every CPU has a TLB: the kernel must flush the mappings it changes.
+[tlb]
+
+# What the linker script collects into arrays, between a start and an end symbol.
+[[link_section]]
+name = ".ex_table"
+start = "__ex_table"
+end = "__ex_table_end"
+
+[[link_section]]
+name = ".init_array"
+start = "__sinit_array"
+end = "__einit_array"

@@ -7,8 +7,8 @@
 # `cfg(ktest)` has 2-byte pipes, natively they hold 64 KiB, then mounts procfs
 # and reads /proc/cmdline, which holds the kernel command line of `cmdline`
 # below and a newline), takes a
-# page fault on its scratch page, and runs for a while in user mode, where a
-# timer interrupt arrives (the [[irq.inject]] below) and traps out of user mode.
+# page fault on its scratch page, and runs for a while in user mode, where the
+# timer interrupts of the kernel arrive and trap out of user mode.
 # The initramfs holds init.c built natively, which the kernel loads as its init
 # process; see `make asterinas-user`.
 page_table = true
@@ -18,30 +18,11 @@ total_mem_size = 0x400_0000
 cmdline = "SHELL=/bin/sh LOGNAME=root HOME=/ USER=root PATH=/bin:/benchmark -- sh -l"
 
 [irq]
-enabled = true
-# The boot CPU leaves reset with interrupts masked, as on the hardware.
-enabled_at_start = false
 tick_interval_basic_blocks = 0
 inject_at_basic_blocks = []
 random_injection_rate = 0.0
 random_seed = 0
 trace = true
-
-# A timer interrupt arrives while the program runs in user mode (the window of
-# `RawUserContext::run` after it turns interrupts on): it traps out of user mode
-# and `UserContext::execute` handles it with `PrivilegeLevel::User`.
-[[irq.inject]]
-function = "ostd::arch::trap::RawUserContext::run"
-block = 15
-statement = 0
-occurrence = 1
-
-[ioapic]
-
-[acpi]
-
-[[uart16550]]
-port_base = 0x3f8
 
 [tlb]
 
@@ -53,11 +34,6 @@ program = "init.steps.toml"
 
 # What the linker script collects into arrays, between a start and an end symbol.
 [[link_section]]
-name = ".sensitive_io_ports"
-start = "__sensitive_io_ports_start"
-end = "__sensitive_io_ports_end"
-
-[[link_section]]
 name = ".ex_table"
 start = "__ex_table"
 end = "__ex_table_end"
@@ -66,18 +42,3 @@ end = "__ex_table_end"
 name = ".init_array"
 start = "__sinit_array"
 end = "__einit_array"
-
-# QEMU's isa-debug-exit device, through which the kernel powers the machine
-# off, and the hypervisor leaves of CPUID, by which the kernel knows of it.
-[isa_debug_exit]
-iobase = 0xf4
-iosize = 4
-
-[cpuid]
-hypervisor = true
-
-# The local APIC of each CPU, whose timer ticks the kernel.
-[lapic]
-
-# The PIT of a PC, against which the kernel calibrates the local APIC timer.
-[pit]

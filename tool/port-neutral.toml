@@ -1,0 +1,170 @@
+# Configuration of tool/port-neutral.py: where each kernel's port layer is, the
+# names of real processors and platforms that must not appear in it, and the
+# exceptions.
+#
+# A kernel:
+#   path     the submodule (--tree scans another checkout)
+#   layer    globs (`*` also matches `/`): the port layer
+#   outside  globs: files with `miri` in their path that are not the port layer
+#   native   globs: the directories of the native architectures, none of whose
+#            files the layer may use (the layer's own files do not count)
+
+[kernel.asterinas]
+path = "asterinas"
+layer = ["ostd/src/arch/miri/*", "kernel/core/src/arch/miri/*", "kernel/core/comps/virtio/src/transport/mmio/bus/arch/miri.rs",
+         "kernel/core/comps/pci/src/arch/miri/*", "kernel/comps/uart/src/arch/miri/*"]
+# The build tool and a machine description.
+outside = ["osdk/*", "*kmiri.toml"]
+native = ["ostd/src/arch/*/*", "kernel/core/src/arch/*/*", "kernel/core/comps/virtio/src/transport/mmio/bus/arch/*",
+          "kernel/core/comps/pci/src/arch/*/*", "kernel/comps/uart/src/arch/*/*"]
+
+[kernel.dragonos]
+path = "DragonOS"
+layer = ["kernel/src/arch/kmiri/*", "tools/kmiri/kmiri_main.rs"]
+# Machine descriptions, user programs, the package script and its target file.
+outside = ["tools/kmiri/*.toml", "tools/kmiri/*.c", "tools/kmiri/*.sh", "tools/kmiri/*.md", "tools/kmiri/*.json", "tools/kmiri/Cargo.lock"]
+native = ["kernel/src/arch/*/*"]
+
+[kernel.tock]
+path = "tock"
+layer = ["arch/kmiri/*", "chips/*kmiri*/*", "boards/*kmiri*/*"]
+# Documentation, machine descriptions, and the applications and tests that run on the boards.
+outside = ["*.md", "*kmiri.toml", "boards/*/script/*", "boards/*/ci/*", "boards/*/src/test/*", "boards/*/capsules/*"]
+native = ["arch/cortex*", "arch/riscv/*", "arch/rv*", "arch/x86/*", "chips/[!v]*", "chips/virtio-pci*", "chips/veer*",
+          "boards/qemu_*"]
+
+[kernel.blueos]
+path = "blueos/kernel"
+# The patch puts the crate behind the kernel's test output, command line and
+# exit on KMiri's primitives.
+layer = ["kernel/kernel/src/arch/kmiri/*", "kernel/kernel/src/boards/kmiri/*", "external/rust/patches/*kmiri*.patch"]
+# Build files and scripts, and the allocator's test under plain Miri.
+outside = ["build/*", "kernel/kconfig/*", "kernel/allocator/tests/*"]
+native = ["kernel/kernel/src/arch/*/*", "kernel/kernel/src/boards/*/*"]
+
+# The names. An entry is a word of an identifier, in lower case (`cr3` is in
+# `read_cr3`, `Cr3Flags` and `CR3`), or several words in a row (`fs_base`);
+# `*`, `?` and `[...]` match within a word. With `$` at the end it counts only
+# at the end of an identifier: `cs$` is in `user_cs`, not in `cs_last`, where it
+# is short for something else (a clock source). `a0` to `a5` are not in the list:
+# they are also the usual names for the arguments of a system call. Nor are
+# `mtime` (a file's time), `ss` (a signal stack) and `arm` (to arm a timer).
+
+[[name]]
+group = "register"  # and instructions
+names = """
+rax rbx rcx rdx rsi rdi rbp rsp rip eax ebx ecx edx esi edi ebp esp eip r[89] r1[0-5]
+*rflags* *eflags* cr[02348] controlreg* xcr xcr0 xgetbv xsetbv dr[0-7] debugreg efer msr msrs rdmsr wrmsr ia32
+fs_base gs_base *fsbase* *gsbase* kernel_gs gsdata cs$ user_cs kernel_cs user_ss kernel_ss cpl dpl rpl ring[03]
+lstar cstar sfmask gdt gdtr idt idtr ldt tss ist ist[1-7] swapgs iret iretq sysret sysretq rdtsc rdtscp tsc cpuid* int3 icebp movsb stosb
+invlpg invpcid pcid lidt lgdt ltr sti cli hlt *xsave* *xrstor* xstate* xfeature* fxsave* fxrstor* x87 sse sse2 avx* popcnt rdrand* rdseed* clflush* mfence lfence
+pkru mxcsr nxe smep smap vmx vmcs vmxon ept svm sgx smi tdx tdcall tdvmcall sregs
+mstatus sstatus mie sie mip sip mtvec stvec mepc sepc mcause scause mtval stval satp mscratch sscratch
+mhartid hartid hart harts medeleg mideleg mcycle minstret mret sret ecall ebreak wfi sfence csr csrs csrr* csrw*
+pmp smepmp mseccfg napot pmpcfg* pmpaddr* sbi stimecmp mtimecmp mcounteren scounteren a[67] t[3-6] s1[01]
+cpsr spsr ttbr* mair vbar daif basepri primask svc pendsv crmd prmd tlbrentry dbar ibar
+"""
+
+[[name]]
+group = "irq-timer"  # interrupt controllers and timers
+names = "*apic* icr lvt i8259* 8259* pic plic clint msip aclint imsic aplic gic gicv* nvic systick eiointc liointc hpet pit i8253 i8254 acpi_timer pm_timer kvmclock kvm_clock pvclock"
+
+[[name]]
+group = "port"  # x86 I/O ports
+names = "inb inw inl outb outw outl in8 in16 in32 out8 out16 out32 pio io_port io_ports ioport* port_io port_read port_write port_address x86_port"
+
+[[name]]
+group = "platform"  # devices and tables of one platform
+names = "acpi madt fadt rsdp rsdt xsdt e820 multiboot* i8042 8250 *16550* *16x50* cmos isa_debug pvh kvm_para semihost*"
+
+[[name]]
+group = "arch"
+names = "x86 x64 i386 i686 amd64 riscv* rv32* rv64* aarch64 arm64 armv* cortex* loongarch* loongson intel genuineintel amd authenticamd hygon*"
+
+# The exceptions: names that the kernel's code outside the layer demands.
+#
+#   [[allow]]
+#   kernel = "asterinas"
+#   path = "ostd/src/arch/miri/*"     # glob
+#   names = ["PortRead"]              # identifiers (globs) as in the source,
+#                                     # or for `reuse` the reused file
+#   why = "who demands it, and why it cannot change"
+#
+# "Who demands it" is a line that the kernel had before the port, as `git blame`
+# from the upstream base shows. A line that the port added can call another name.
+
+# Asterinas calls the clock of the CPU by the name that x86 gives it, on every
+# architecture (`ostd/src/arch/{riscv,loongarch,arm}/mod.rs` have the two, too).
+[[allow]]
+kernel = "asterinas"
+path = "ostd/src/arch/miri/mod.rs"
+names = ["read_tsc"]
+why = "called by kernel/core/comps/time/src/tsc.rs:9, kernel/core/src/sched/sched_class/mod.rs:11 and kernel/core/src/util/random.rs:74"
+
+[[allow]]
+kernel = "asterinas"
+path = "ostd/src/arch/miri/mod.rs"
+names = ["tsc_freq"]
+why = "called by kernel/core/comps/time/src/tsc.rs:9 and kernel/core/src/sched/sched_class/time.rs:13"
+
+# Every port fills in how the boot loader passed the ACPI tables; the one of
+# KMiri says that there are none (`BootloaderAcpiArg::NotProvided`).
+[[allow]]
+kernel = "asterinas"
+path = "ostd/src/arch/miri/boot/mod.rs"
+names = ["acpi_arg", "BootloaderAcpiArg"]
+why = "the field acpi_arg of EarlyBootInfo, ostd/src/boot/mod.rs:101, and its type, ostd/src/boot/mod.rs:61"
+
+# Empty traits: the drivers bound their register types by them, whether the
+# registers are in memory or behind I/O ports.
+[[allow]]
+kernel = "asterinas"
+path = "ostd/src/arch/miri/device/*"
+names = ["io_port", "io_port.rs", "PortRead", "PortWrite"]
+why = "imported as ostd::arch::device::io_port::{PortRead, PortWrite} by kernel/core/comps/pci/src/cfg_space.rs:10 and kernel/core/comps/virtio/src/transport/mod.rs:12"
+
+# The crate that BlueOS prints its test output, reads its command line and
+# exits through, on every board. Only the name is left of it here: the patch
+# adds the file that calls KMiri's primitives instead of the trap.
+[[allow]]
+kernel = "blueos"
+path = "external/rust/patches/semihosting-*/*kmiri*.patch"
+names = ["semihosting-*"]
+why = "the directory of a crate's patches has the crate's name; used by kernel/kernel/src/lib.rs:98 and kernel/kernel/src/coverage.rs:16"
+
+# A file that only maps names: code that DragonOS compiles for a 64-bit x86
+# target calls into arch::x86_64 and the x86 drivers by path, and those lines
+# are DragonOS's own. Nothing that only the port calls belongs on this list.
+[[allow]]
+kernel = "dragonos"
+path = "kernel/src/arch/kmiri/x86_64_names.rs"
+names = ["x86_64_names.rs", "apic", "apic_timer", "tsc", "TSCManager"]
+why = "arch::driver::apic is called by kernel/src/debug/fatal.rs:29 and kernel/src/time/deadline.rs:284, :443 and :451, arch::driver::tsc::TSCManager by kernel/src/sched/clock.rs:112 and kernel/src/time/mod.rs:93; the file is named after what it maps"
+
+[[allow]]
+kernel = "dragonos"
+path = "kernel/src/arch/kmiri/mod.rs"
+names = ["x86_64_names"]
+why = "declares the file above as arch::x86_64 and arch::driver, the paths that its callers spell out"
+
+# As in Asterinas: every port fills in how the boot loader passed the ACPI
+# tables; the one of KMiri says that there are none.
+[[allow]]
+kernel = "dragonos"
+path = "kernel/src/arch/kmiri/init/boot.rs"
+names = ["BootloaderAcpiArg", "init_acpi_args"]
+why = "a required method of the trait BootCallbacks, kernel/src/init/boot.rs:151, and the type it returns, kernel/src/init/boot.rs:210"
+
+# Every port implements this trait. The one of KMiri is a machine without
+# ports: a read gives 0 and a write does nothing.
+[[allow]]
+kernel = "dragonos"
+path = "kernel/src/arch/kmiri/port.rs"
+names = ["PortIOArch", "KmiriPortIOArch", "in8", "in16", "in32", "out8", "out16", "out32"]
+why = "the trait of kernel/src/arch/io.rs and its methods, called by kernel/src/driver/acpi/reboot.rs:1126 and kernel/src/driver/clocksource/acpi_pm.rs:31, which are compiled on every architecture"
+
+[[allow]]
+kernel = "dragonos"
+path = "kernel/src/arch/kmiri/mod.rs"
+names = ["KmiriPortIOArch", "CurrentPortIOArch"]
+why = "imported as arch::CurrentPortIOArch by kernel/src/driver/acpi/reboot.rs:14 and kernel/src/driver/clocksource/acpi_pm.rs:2"

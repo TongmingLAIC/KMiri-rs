@@ -8,21 +8,27 @@ For every kernel in tool/port-audit.toml the script compares the kernel fork
 is based on, and sorts every changed file into a group (the arch layer, the
 board or entry crates, build files, docs, tests, other code). In the other
 code (and in the entry crates) it finds each line the fork added that tests the KMiri configuration
-(`cfg(miri)`, `cfg(not(miri))`, `cfg_attr(miri, ...)`, `cfg!(miri)` and the
-kernel's own markers such as `riscv_kmiri`) and puts it into one of four
-classes by the rules of the config file:
+(`cfg(miri)`, `cfg_attr(miri, ...)`, `cfg!(miri)`, a `not(miri)` on a line of
+its own or in a `cfg_select!`, and the kernel's own markers such as
+`target_board = "kmiri"`) and puts it into one of five classes by the rules of
+the config file:
 
   switch  the switch point: the arch layer or the KMiri entry is selected
+  realarch  a condition of the kernel's own that selects one real architecture:
+          KMiri is taken out of it and goes where the other architectures go
   hook    a bookkeeping notification at an allocator or DMA boundary
   cut     a hardware cut or a logic change (code that runs differently)
   test    tests and debugging aids
 
-A line no rule covers is `unclassified`: the run then exits with status 1, so
-a new `cfg(miri)` cannot slip into the table without a decision. Changed code
-lines outside the arch layer in a hunk (a run of changed lines) without any
-marker are counted too (`unconditional`): they change the native build as
-well. (A hunk with a marker counts as guarded as a whole, an approximation:
-the script does not parse Rust.)
+Changed code lines outside the arch layer in a hunk (a run of changed lines)
+without any marker are counted too (`unconditional`): they change the native
+build as well. (A hunk with a marker counts as guarded as a whole, an
+approximation: the script does not parse Rust.) The config gives the reason
+for each file with such lines (`[[plain]]`).
+
+A line no rule covers and a file no `[[plain]]` entry covers are
+`unclassified`: the run then exits with status 1, so no change slips into the
+table without a decision. So it does if a rule or an entry matches nothing.
 
 The base: `base` in the config (a commit of the upstream repository). With
 --fetch the script fetches `upstream` (repository and branch) into the
@@ -43,9 +49,9 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CLASSES = ["switch", "hook", "cut", "test"]
-CLASS_ZH = {"switch": "切换点", "hook": "记账通知钩子", "cut": "硬件裁剪或逻辑改动",
-            "test": "测试调试", "unclassified": "未归类", "n/a": "—"}
+CLASSES = ["switch", "realarch", "hook", "cut", "test", "lint"]
+CLASS_ZH = {"switch": "切换点", "realarch": "排除真机架构的条件", "hook": "记账通知钩子", "cut": "硬件裁剪或逻辑改动",
+            "test": "测试调试", "lint": "只影响警告的标注", "unclassified": "未归类", "n/a": "—"}
 GROUP_ZH = {"arch": "arch 层", "entry": "入口/板级", "build": "构建与工具",
             "docs": "文档", "tests": "测试与夹具", "code": "arch 外代码", "ignore": "忽略"}
 
@@ -63,6 +69,7 @@ def has_commit(repo, rev):
 
 
 def glob_match(path, pats):
+    pats = [pats] if isinstance(pats, str) else pats
     return any(fnmatch.fnmatchcase(path, p) for p in pats)
 
 
@@ -79,10 +86,11 @@ def base_of(name, k, repo, fetch):
 
 
 def marker_re(k):
-    # A configuration test: cfg(...), cfg_attr(...), cfg!(...) or a Cargo target
-    # table, naming one of the kernel's KMiri markers.
+    # A configuration test: cfg(...), cfg_attr(...), cfg!(...), a part of one on
+    # a line of its own (all(...), any(...), not(...), a bare `miri,`) or a Cargo
+    # target table, naming one of the kernel's KMiri markers.
     words = "|".join(k.get("markers", [r"\bmiri\b"]))
-    return re.compile(r"(cfg(_attr)?!?\s*\(|cfg\(|target\.')[^\n]*(" + words + ")")
+    return re.compile(r"(\b(cfg(_attr)?!?|all|any|not)\s*\(|target\.')[^\n]*(" + words + r")|^\s*miri,?\s*$")
 
 
 def added_lines(repo, base, path):
@@ -100,15 +108,16 @@ def added_lines(repo, base, path):
 
 def classify(rules, name, path, context):
     for r in rules:
-        if r.get("kernel", name) != name or not glob_match(path, r["path"] if isinstance(r["path"], list) else [r["path"]]):
+        if r.get("kernel", name) != name or not glob_match(path, r["path"]):
             continue
         if "match" in r and not re.search(r["match"], context, re.S):
             continue
+        r["used"] = True
         return r["class"], r.get("why", ""), r.get("id", "")
     return "unclassified", "", ""
 
 
-def audit(name, k, rules, fetch):
+def audit(name, k, rules, plain, fetch):
     repo = ROOT / k["path"]
     if not (repo / ".git").exists():
         sys.exit(f"{name}: {repo} is not checked out (git submodule update --init {k['path']})")
@@ -121,8 +130,8 @@ def audit(name, k, rules, fetch):
         a, d, path = l.split("\t", 2)
         if a == "-":  # binary
             a = d = "0"
-        grp = next((g for pats, g in groups if glob_match(path, pats if isinstance(pats, list) else [pats])), "code")
-        f = {"path": path, "added": int(a), "deleted": int(d), "group": grp, "sites": 0, "uncond": 0}
+        grp = next((g for pats, g in groups if glob_match(path, pats)), "code")
+        f = {"path": path, "added": int(a), "deleted": int(d), "group": grp, "sites": 0, "uncond": 0, "why": ""}
         files.append(f)
         if grp in ("arch", "ignore"):
             continue
@@ -130,7 +139,7 @@ def audit(name, k, rules, fetch):
         adds = added_lines(repo, base, path)
         marked = set()
         for ln, text, h in adds:
-            if not mre.search(text):
+            if not mre.search(text) or text.strip().startswith("//"):
                 continue
             if new is None:
                 new = git(repo, "show", f"HEAD:{path}", check=False).splitlines()
@@ -149,6 +158,9 @@ def audit(name, k, rules, fetch):
             # build too. Blank lines and comments do not count.
             f["uncond"] = sum(1 for ln, t, h in adds if h not in marked and t.strip()
                               and not t.strip().startswith("//"))
+            p = next((p for p in plain if p["kernel"] == name and glob_match(path, p["path"])), None) if f["uncond"] else None
+            if p:
+                p["used"], f["why"] = True, p["why"]
     return {"name": name, "head": head, "base": base, "files": files, "sites": sites}
 
 
@@ -188,8 +200,8 @@ def details(r):
     unc = [f for f in r["files"] if f["group"] == "code" and f["uncond"]]
     if unc:
         out.append("\n### arch 外无条件代码改动（不带标记，原生构建也变）\n")
-        out.append("| 文件 | 新增代码行 |\n|---|---|")
-        out += [f"| {f['path']} | {f['uncond']} |" for f in unc]
+        out.append("| 文件 | 新增代码行 | 理由 |\n|---|---|---|")
+        out += [f"| {f['path']} | {f['uncond']} | {f['why'] or '未归类'} |" for f in unc]
     return "\n".join(out)
 
 
@@ -203,9 +215,9 @@ def main():
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     cfg = tomllib.loads(Path(a.config).read_text(encoding="utf-8"))
-    rules = cfg.get("rule", [])
+    rules, plain = cfg.get("rule", []), cfg.get("plain", [])
     names = a.kernel or list(cfg["kernel"])
-    results = [audit(n, cfg["kernel"][n], rules, a.fetch) for n in names]
+    results = [audit(n, cfg["kernel"][n], rules, plain, a.fetch) for n in names]
     md = "# 移植层审计（tool/port-audit.py）\n\n" + table(results) + "\n" + \
          "\n".join(details(r) for r in results) + "\n"
     if a.md:
@@ -220,11 +232,14 @@ def main():
                 for s in r["sites"]:
                     f.write("\t".join([s["kernel"], s["path"], str(s["line"]), s["class"], s["group"],
                                        s["text"].replace("\t", " "), s["rule"], s["why"]]) + "\n")
-    bad = [s for r in results for s in r["sites"] if s["class"] == "unclassified"]
+    bad = [f"unclassified: {s['kernel']} {s['path']}:{s['line']}  {s['text']}"
+           for r in results for s in r["sites"] if s["class"] == "unclassified"]
+    bad += [f"unconditional, no reason: {r['name']} {f['path']} ({f['uncond']} lines)"
+            for r in results for f in r["files"] if f["uncond"] and not f["why"]]
+    bad += [f"matches nothing: {r['kernel']} {r.get('id', 'plain')} {r['path']}"
+            for r in rules + plain if r["kernel"] in names and "used" not in r]
     if bad:
-        print(f"\n{len(bad)} unclassified site(s): add rules to {a.config}", file=sys.stderr)
-        for s in bad:
-            print(f"  {s['kernel']} {s['path']}:{s['line']}  {s['text']}", file=sys.stderr)
+        print(f"\n{len(bad)} change(s) to decide in {a.config}:", *bad, sep="\n  ", file=sys.stderr)
         return 1
     return 0
 
