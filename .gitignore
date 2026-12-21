@@ -1,4 +1,5 @@
 target/
+__pycache__/
 /vivo-blueos/*
 !/vivo-blueos/Dockerfile
 !/vivo-blueos/docker-compose.yml
