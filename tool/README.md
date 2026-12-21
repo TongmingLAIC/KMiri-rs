@@ -87,10 +87,12 @@ interrupts.
 `tool/port-audit.py` compares each kernel fork (the submodule as checked out)
 with the upstream commit it is based on (`tool/port-audit.toml`) and prints
 the port table: the arch layer's files and lines, the entry/board crates,
-and every `cfg(miri)` the fork added outside the arch layer, each put into
-one of four classes by the rules in the same file:
+and every line outside the arch layer where the fork tests the KMiri
+configuration, each put into one of five classes by the rules in the same file:
 
 - switch: the arch layer or the KMiri entry is selected here;
+- realarch: a condition of the kernel's own that selects one real architecture;
+  KMiri is taken out of it and goes where the other architectures go;
 - hook: a bookkeeping notification at an allocator or DMA boundary (a no-op
   natively);
 - cut: a hardware cut or a logic change;
@@ -102,13 +104,13 @@ tool/port-audit.py --md OUT.md --tsv OUT.tsv   # table on stdout, sites in OUT
 tool/port-audit.py --kernel tock --fetch       # base = merge base with upstream
 ```
 
-A site no rule covers is reported as unclassified and the script exits with
-status 1: add a rule (with the reason) to `tool/port-audit.toml`. Changed
-code outside the arch layer in a hunk without any marker is counted as
-unconditional (it changes the native build too). Not counted: native arch
-files an arch layer reuses through `#[path]` (Asterinas's `arch/miri` reuses
-x86 files), since they are unchanged. A shallow submodule lacks the upstream
-base; `--fetch` gets it.
+Changed code outside the arch layer in a hunk without any marker is counted as
+unconditional: it changes the native build too, and `[[plain]]` in the config
+gives the reason for each such file. A site without a rule, a file without a
+reason, and a rule that matches nothing make the script exit with status 1:
+decide, and write the reason into `tool/port-audit.toml`. DragonOS has no rules
+until its port layer is accepted. A shallow submodule lacks the upstream base;
+`--fetch` gets it.
 
 # Is a port layer free of real hardware?
 
