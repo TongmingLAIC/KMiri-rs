@@ -90,11 +90,12 @@ kmiri is an execution-time checker. It reports bugs only on paths that are actua
 Install the local Miri tool and run the target kernel tests through OSDK integration:
 
 ```bash
-cd kmiri
-./miri install --debug
-cd ../tests/init
-OSDK_LOCAL_DEV=1 cargo osdk miri test
+./tool/install_miri_osdk.sh
+cd tests/init
+OSDK_LOCAL_DEV=1 MIRIFLAGS="-Zkmiri-toml=$PWD/../asterinas.toml -Zmiri-permissive-provenance -Zmiri-tree-borrows" cargo osdk miri test
 ```
+
+`tests/asterinas.toml` describes the machine. Without a machine KMiri has no page table, and Asterinas stops as it starts.
 
 The exact command can vary with the selected Asterinas, OSDK, Rust nightly, and kmiri branches. Use the versions pinned by the current workspace.
 

@@ -45,8 +45,10 @@ jobs:
       - name: Run kmiri on tockos
         working-directory: tock/boards/configurations/kmiri/kmiri-test-kernel
         # A good run ends with an error, too: the kernel waits for an interrupt
-        # that nothing can raise.
+        # that nothing can raise. Tock's own toolchain file would select a
+        # toolchain without KMiri.
         run: |
+          export RUSTUP_TOOLCHAIN="$(cd "$GITHUB_WORKSPACE" && rustup show active-toolchain | cut -d' ' -f1)"
           MIRIFLAGS="-Zkmiri-toml=$PWD/kmiri.toml -Zmiri-permissive-provenance" MIRI_SYSROOT="$(rustc --print sysroot)" cargo miri run --release --target riscv64imac-unknown-none-elf 2>&1 | tee run.log
           grep -q '^All tests finished\.' run.log
           grep -q 'error: all started CPUs are halted' run.log
