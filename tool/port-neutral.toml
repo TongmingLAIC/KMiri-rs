@@ -131,3 +131,40 @@ kernel = "blueos"
 path = "external/rust/patches/semihosting-*/*kmiri*.patch"
 names = ["semihosting-*"]
 why = "the directory of a crate's patches has the crate's name; used by kernel/kernel/src/lib.rs:98 and kernel/kernel/src/coverage.rs:16"
+
+# A file that only maps names: code that DragonOS compiles for a 64-bit x86
+# target calls into arch::x86_64 and the x86 drivers by path, and those lines
+# are DragonOS's own. Nothing that only the port calls belongs on this list.
+[[allow]]
+kernel = "dragonos"
+path = "kernel/src/arch/kmiri/x86_64_names.rs"
+names = ["x86_64_names.rs", "apic", "apic_timer", "tsc", "TSCManager"]
+why = "arch::driver::apic is called by kernel/src/debug/fatal.rs:29 and kernel/src/time/deadline.rs:284, :443 and :451, arch::driver::tsc::TSCManager by kernel/src/sched/clock.rs:112 and kernel/src/time/mod.rs:93; the file is named after what it maps"
+
+[[allow]]
+kernel = "dragonos"
+path = "kernel/src/arch/kmiri/mod.rs"
+names = ["x86_64_names"]
+why = "declares the file above as arch::x86_64 and arch::driver, the paths that its callers spell out"
+
+# As in Asterinas: every port fills in how the boot loader passed the ACPI
+# tables; the one of KMiri says that there are none.
+[[allow]]
+kernel = "dragonos"
+path = "kernel/src/arch/kmiri/init/boot.rs"
+names = ["BootloaderAcpiArg", "init_acpi_args"]
+why = "a required method of the trait BootCallbacks, kernel/src/init/boot.rs:151, and the type it returns, kernel/src/init/boot.rs:210"
+
+# Every port implements this trait. The one of KMiri is a machine without
+# ports: a read gives 0 and a write does nothing.
+[[allow]]
+kernel = "dragonos"
+path = "kernel/src/arch/kmiri/port.rs"
+names = ["PortIOArch", "KmiriPortIOArch", "in8", "in16", "in32", "out8", "out16", "out32"]
+why = "the trait of kernel/src/arch/io.rs and its methods, called by kernel/src/driver/acpi/reboot.rs:1126 and kernel/src/driver/clocksource/acpi_pm.rs:31, which are compiled on every architecture"
+
+[[allow]]
+kernel = "dragonos"
+path = "kernel/src/arch/kmiri/mod.rs"
+names = ["KmiriPortIOArch", "CurrentPortIOArch"]
+why = "imported as arch::CurrentPortIOArch by kernel/src/driver/acpi/reboot.rs:14 and kernel/src/driver/clocksource/acpi_pm.rs:2"
