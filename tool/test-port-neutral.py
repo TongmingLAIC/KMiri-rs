@@ -14,7 +14,7 @@ outside = ["tools/*"]
 native = ["arch/*/*", "chips/*"]
 [[name]]
 group = "register"
-names = "rax cr[03] fs_base *rflags* a7"
+names = "rax cr[03] fs_base *rflags* a7 cs$ user_ss$"
 [[name]]
 group = "irq-timer"
 names = "*apic* plic"
@@ -85,6 +85,10 @@ def main():
     assert found("let a = LocalApic::new(user_rflags);") == ["irq-timer `LocalApic`", "register `user_rflags`"]
     assert found('#[cfg(target_arch = "x86_64")]') == ["arch `x86_64`"]
     assert found("ctx.a7 = a5;") == ["register `a7`"]
+    # A name that counts only at the end of an identifier.
+    assert found("frame.cs = CS | USER_CS;") == ["register `CS`", "register `USER_CS`", "register `cs`"]
+    assert found("ClocksourceData { cs_last: 0, cs_user_ss_x: 1 }") == []
+    assert found("f(init_user_ss);") == ["register `init_user_ss`"]
     # A file name.
     rc, sites, errors, out = run({"arch/miri/apic.rs": CLEAN})
     assert rc == 1 and len(sites) == 1 and "arch/miri/apic.rs:0: irq-timer `apic.rs`" in sites[0], out

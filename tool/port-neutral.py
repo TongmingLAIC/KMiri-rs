@@ -90,20 +90,22 @@ def split_comments(src):
 
 
 class Names:
-    """The architecture-specific names of the config: words, or runs of words (`fs_base`)."""
+    """The architecture-specific names of the config: words, or runs of words (`fs_base`); with
+    `$` at the end, only as the last words of an identifier."""
 
     def __init__(self, groups):
         self.runs = []
         for g in groups:
             for n in g["names"].split():
-                self.runs.append(([re.compile(fnmatch.translate(w)) for w in n.split("_")], n, g["group"]))
+                self.runs.append(([re.compile(fnmatch.translate(w)) for w in n.rstrip("$").split("_")], n, g["group"]))
 
         self.find = functools.cache(self._find)
 
     def _find(self, ident):
         words = [w.lower() for w in WORD.findall(ident)]
         for run, name, group in self.runs:
-            for i in range(len(words) - len(run) + 1):
+            last = len(words) - len(run)
+            for i in range(max(last, 0) if name.endswith("$") else 0, last + 1):
                 if all(r.match(w) for r, w in zip(run, words[i:])):
                     return name, group
         return None

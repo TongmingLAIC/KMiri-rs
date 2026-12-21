@@ -44,7 +44,9 @@ native = ["kernel/kernel/src/arch/*/*", "kernel/kernel/src/boards/*/*"]
 
 # The names. An entry is a word of an identifier, in lower case (`cr3` is in
 # `read_cr3`, `Cr3Flags` and `CR3`), or several words in a row (`fs_base`);
-# `*`, `?` and `[...]` match within a word. `a0` to `a5` are not in the list:
+# `*`, `?` and `[...]` match within a word. With `$` at the end it counts only
+# at the end of an identifier: `cs$` is in `user_cs`, not in `cs_last`, where it
+# is short for something else (a clock source). `a0` to `a5` are not in the list:
 # they are also the usual names for the arguments of a system call. Nor are
 # `mtime` (a file's time), `ss` (a signal stack) and `arm` (to arm a timer).
 
@@ -53,7 +55,7 @@ group = "register"  # and instructions
 names = """
 rax rbx rcx rdx rsi rdi rbp rsp rip eax ebx ecx edx esi edi ebp esp eip r[89] r1[0-5]
 *rflags* *eflags* cr[02348] controlreg* xcr xcr0 xgetbv xsetbv dr[0-7] debugreg efer msr msrs rdmsr wrmsr ia32
-fs_base gs_base *fsbase* *gsbase* kernel_gs gsdata cs user_ss kernel_ss cpl dpl rpl ring[03]
+fs_base gs_base *fsbase* *gsbase* kernel_gs gsdata cs$ user_cs kernel_cs user_ss kernel_ss cpl dpl rpl ring[03]
 lstar cstar sfmask gdt gdtr idt idtr ldt tss ist ist[1-7] swapgs iret iretq sysret sysretq rdtsc rdtscp tsc cpuid* int3 icebp movsb stosb
 invlpg invpcid pcid lidt lgdt ltr sti cli hlt *xsave* *xrstor* xstate* xfeature* fxsave* fxrstor* x87 sse sse2 avx* popcnt rdrand* rdseed* clflush* mfence lfence
 pkru mxcsr nxe smep smap vmx vmcs vmxon ept svm sgx smi tdx tdcall tdvmcall sregs
@@ -73,7 +75,7 @@ names = "inb inw inl outb outw outl in8 in16 in32 out8 out16 out32 pio io_port i
 
 [[name]]
 group = "platform"  # devices and tables of one platform
-names = "acpi madt fadt rsdp rsdt xsdt e820 multiboot* i8042 8250 *16550* *16x50* cmos isa_debug pvh kvm_para kexec semihost*"
+names = "acpi madt fadt rsdp rsdt xsdt e820 multiboot* i8042 8250 *16550* *16x50* cmos isa_debug pvh kvm_para semihost*"
 
 [[name]]
 group = "arch"
