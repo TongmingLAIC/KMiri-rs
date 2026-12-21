@@ -139,7 +139,7 @@ def audit(name, k, rules, plain, fetch):
         adds = added_lines(repo, base, path)
         marked = set()
         for ln, text, h in adds:
-            if not mre.search(text):
+            if not mre.search(text) or text.strip().startswith("//"):
                 continue
             if new is None:
                 new = git(repo, "show", f"HEAD:{path}", check=False).splitlines()
