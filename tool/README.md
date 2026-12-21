@@ -73,9 +73,10 @@ tool/irq-sweep.py --dir tests/vmspace-activate-irq --toml base.toml \
 
 `base.toml` is the test's `kmiri.toml` without its own injection
 (`random_injection_rate = 0.0`). `OUT/results.tsv` has one line per point.
-With `--hold --vector V`, the machine's own interrupts of that vector (an IPI,
-a device interrupt) are held back until the point instead. See the head of the
-script for all options.
+The interrupt is the timer's by default, and `--source` names another: a
+device's line by its number, or `ipi`. With `--hold`, the machine's own
+interrupts of that source are held back until the point instead. See the head
+of the script for all options.
 
 The sweep covers every way a single interrupt can fall into the function on
 the path the program takes. It says nothing about other paths or about two
