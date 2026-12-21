@@ -41,39 +41,19 @@ BOS_SMOKE = [
     "vfs::dirent::tests::test_dirent",
 ]
 
-VIRTIO_MMIO = {"ui": ["virtio", "dma"], "ast": ["virtio-blk-microvm", "virtio-rng-q35", "virtio-console-q35",
-               "virtio-net-q35", "virtio-keyboard-q35", "dma-immutable-static", "dma-immutable-static-irq",
-               "mmio-floating-bus"]}
-VIRTIO_PCI = {"ui": ["virtio", "pci", "msix", "dma"], "kt": ["kernel/core/comps/pci", "kernel/core/comps/virtio",
-              "kernel/core/comps/nvme:2"]}
-
-
-def union(*sets):
-    out = {}
-    for s in sets:
-        for k, v in s.items():
-            out.setdefault(k, [])
-            out[k] += [x for x in v if x not in out[k]]
-    return out
+VIRTIO = {"ui": ["virtio", "dma"], "ast": ["virtio-blk-microvm", "virtio-rng-q35", "virtio-console-q35",
+          "virtio-net-q35", "virtio-keyboard-q35", "dma-immutable-static", "dma-immutable-static-irq",
+          "mmio-floating-bus"], "kt": ["kernel/core/comps/virtio"]}
 
 
 # Device models of kmiri/src/mirch: the tests that use them. Any other
 # interpreter file is core.
 DEVICES = {
-    "virtio_mmio.rs": VIRTIO_MMIO, "virtio_mmio_empty.rs": VIRTIO_MMIO,
-    "virtio_blk.rs": union(VIRTIO_MMIO, VIRTIO_PCI),
-    "virtio.rs": union(VIRTIO_MMIO, VIRTIO_PCI), "virtio_rng.rs": union(VIRTIO_MMIO, VIRTIO_PCI),
-    "dma.rs": union(VIRTIO_MMIO, VIRTIO_PCI), "rvmm_log.rs": union(VIRTIO_MMIO, VIRTIO_PCI),
-    "virtio_pci.rs": VIRTIO_PCI, "pci.rs": VIRTIO_PCI, "msix.rs": VIRTIO_PCI,
-    "virtio_console.rs": union(VIRTIO_MMIO, VIRTIO_PCI),
-    "virtio_net.rs": union(VIRTIO_MMIO, VIRTIO_PCI),
-    "virtio_input.rs": union(VIRTIO_MMIO, VIRTIO_PCI),
+    "virtio.rs": VIRTIO, "virtio_mmio.rs": VIRTIO, "virtio_mmio_empty.rs": VIRTIO,
+    "virtio_blk.rs": VIRTIO, "virtio_rng.rs": VIRTIO, "virtio_console.rs": VIRTIO,
+    "virtio_net.rs": VIRTIO, "virtio_input.rs": VIRTIO,
+    "dma.rs": VIRTIO, "rvmm_log.rs": VIRTIO,
     "virtio_gpu.rs": {"ui": ["gpu"]},
-    "pflash_cfi01.rs": {"ui": ["pflash"]},
-    "pit.rs": {"ui": ["pit", "hpet", "halt"]},
-    "uart16550.rs": {"ui": ["uart"], "ast": ["init"], "bos": ["SMOKE"]},
-    "plic.rs": {"ui": ["plic"], "bos": ["SMOKE"]},
-    "clint.rs": {"ui": ["clint"], "bos": ["SMOKE"]},
 }
 
 
