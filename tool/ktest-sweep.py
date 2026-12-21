@@ -113,14 +113,12 @@ def main():
             order = [n for n in listed
                      if not names or any(n == w or n.endswith("::" + w) for w in names)]
         panics = dict(re.findall(r"^KTEST_PANIC (\S+) :: (.*)$", text, re.M))
-        progress, failed, refailed = False, False, False
+        progress = False
         for name, status in results:
             if status == "INCOMPLETE":
                 continue
             if name in done:
-                refailed |= status == "FAILED"
                 continue  # Run again for its effects; its result is the first one.
-            failed |= status == "FAILED"
             record(name, status, idx, panics.get(name, ""))
             done.add(name)
             progress = True
@@ -137,10 +135,9 @@ def main():
             if name not in dead:
                 dead.add(name)
                 progress = True
-        elif state != "done" or (rc != 0 and "power off: " not in text
-                                 and (failed or not refailed)):
-            # A failed test makes the runner exit non-zero; a test run again for
-            # its effects that fails again does not count.
+        elif state != "done" or rc not in (0, 2):
+            # After a failed test, the runner powers the machine off with a
+            # failure, for which KMiri exits with 2.
             record("<runner>", "RUNNER-" + state, idx, f"rc={rc} {err}")
         if not results or all(n in done for n in order):
             break

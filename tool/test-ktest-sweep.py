@@ -4,7 +4,7 @@
     python3 tool/test-ktest-sweep.py
 
 The fake kernel lists the tests a, x, b, c, d and runs the ones it is given
-(all if none), in that order; like the runner, it exits non-zero when a test
+(all if none), in that order; like the runner, it exits with 2 when a test
 failed. Test a sets up state that lives as long as the kernel, as the ext2
 tests of aster_core set up the clocks with `init_for_ktest()`; test c needs
 that state and fails without it, as `wait_timeout_while` does. Test x always
@@ -47,8 +47,7 @@ print("\ntest result: done.", flush=True)
 # More than PER_TEST and the sweep's polling interval, or forever.
 time.sleep(8 if os.environ["FAKE_EXIT"] == "slow" else 3600)
 if failed:
-    sys.exit(1)
-print("power off: Success", flush=True)
+    sys.exit(2)
 '''
 
 
