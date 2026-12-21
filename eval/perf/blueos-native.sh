@@ -1,11 +1,11 @@
 #!/bin/bash
 # blueos-native.sh: BlueOS's unit-test kernel on QEMU (qemu_riscv64, debug),
-# as its own build runs it (ninja kernel/kernel:run_unittest), in the BlueOS
-# development image. The first time it makes its own tree (a worktree of the
-# blueos/kernel submodule, at PERF_BLUEOS_DIR, default target/perf-blueos)
-# and syncs its vendored crates with gnrt, as upstream does; the kernel's
-# own tree is not used, its gnrt state belongs to KMiri's toolchain.
-# Prints PERF-SECS: the seconds of the run, the build left out.
+# in the BlueOS development image, with the script that its own build runs
+# (ninja kernel/kernel:run_unittest, which would print the output only at the
+# end). The first time it makes its own tree (a worktree of the blueos/kernel
+# submodule, at PERF_BLUEOS_DIR, default target/perf-blueos) and syncs its
+# vendored crates with gnrt, as upstream does; the kernel's own tree is not
+# used, its gnrt state belongs to KMiri's toolchain.
 set -e
 K=$PERF_ROOT/blueos/kernel
 W=${PERF_BLUEOS_DIR:-$PERF_ROOT/target/perf-blueos}
@@ -23,8 +23,5 @@ if [ ! -e "$O/build.ninja" ]; then
     gn gen "$O" --args='board="qemu_riscv64" build_type="debug" syscall_mode="dsc"'
 fi
 ninja -C "$O" kernel/kernel:unittest_runner >/dev/null
-s=$(date +%s.%N)
-rc=0
-ninja -C "$O" kernel/kernel:run_unittest || rc=$?
-echo "PERF-SECS $(awk "BEGIN{print $(date +%s.%N) - $s}")"
-exit $rc
+exec bash "$PERF_ROOT/eval/perf/until.sh" '^---- Done kernel unittests|^Oops: ' 600 \
+    bash "$O/bin/unittest_runner-qemu.sh"
