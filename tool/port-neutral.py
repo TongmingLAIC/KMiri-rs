@@ -26,6 +26,9 @@ A name that the kernel's own code outside the layer demands goes into the
 exception table of the config, with the reason. An exception without a reason
 is an error, and so is one that matches nothing: it would hide a later site.
 
+Of a patch file (`*.patch`, to a crate of the kernel) the added lines are
+scanned, as Rust.
+
 The layer is a list of globs, so a file can be forgotten. Every other file
 with `miri` in its path must therefore be in the config's `outside` list.
 
@@ -153,10 +156,15 @@ def scan(name, k, tree, names):
         if f.endswith((".S", ".s", ".asm")):
             add(0, "asm", "assembly file", f, "(assembly file)")
             continue
-        if not f.endswith((".rs", ".toml", ".ld", ".x")):
+        if not f.endswith((".rs", ".toml", ".ld", ".x", ".patch")):
             continue
         src = p.read_text(encoding="utf-8", errors="replace")
-        nlines += src.count("\n")
+        if f.endswith(".patch"):
+            # What it adds to a crate, at the lines of the patch.
+            src = "\n".join(s[1:] if re.match(r"\+(?!\+\+ )", s) else "" for s in src.split("\n"))
+            nlines += sum(map(bool, src.split("\n")))
+        else:
+            nlines += src.count("\n")
         lines = src.split("\n")
         if f.endswith(".toml"):
             code, com = re.sub(r"#[^\n]*", "", src), ""
@@ -167,7 +175,7 @@ def scan(name, k, tree, names):
                 if t := native(f, m[1]):
                     ln = code.count("\n", 0, m.start()) + 1
                     add(ln, "reuse", t, t, lines[ln - 1])
-        if f.endswith(".rs"):
+        if f.endswith((".rs", ".patch")):
             for m in REUSE.finditer(code):
                 # A path that is not a literal cannot be followed.
                 if t := native(f, m[1] or m[2]) if m[1] or m[2] else "(computed path)":

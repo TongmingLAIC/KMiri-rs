@@ -35,9 +35,11 @@ native = ["arch/cortex*", "arch/riscv/*", "arch/rv*", "arch/x86/*", "chips/[!v]*
 
 [kernel.blueos]
 path = "blueos/kernel"
-layer = ["kernel/kernel/src/arch/kmiri/*", "kernel/kernel/src/boards/kmiri/*"]
+# The patch puts the crate behind the kernel's test output, command line and
+# exit on KMiri's primitives.
+layer = ["kernel/kernel/src/arch/kmiri/*", "kernel/kernel/src/boards/kmiri/*", "external/rust/patches/*kmiri*.patch"]
 # Build files and scripts, and the allocator's test under plain Miri.
-outside = ["build/*", "external/*", "kernel/kconfig/*", "kernel/allocator/tests/*"]
+outside = ["build/*", "kernel/kconfig/*", "kernel/allocator/tests/*"]
 native = ["kernel/kernel/src/arch/*/*", "kernel/kernel/src/boards/*/*"]
 
 # The names. An entry is a word of an identifier, in lower case (`cr3` is in
@@ -115,3 +117,12 @@ kernel = "asterinas"
 path = "ostd/src/arch/miri/device/*"
 names = ["io_port", "io_port.rs", "PortRead", "PortWrite"]
 why = "imported as ostd::arch::device::io_port::{PortRead, PortWrite} by kernel/core/comps/pci/src/cfg_space.rs:10 and kernel/core/comps/virtio/src/transport/mod.rs:12"
+
+# The crate that BlueOS prints its test output, reads its command line and
+# exits through, on every board. Only the name is left of it here: the patch
+# adds the file that calls KMiri's primitives instead of the trap.
+[[allow]]
+kernel = "blueos"
+path = "external/rust/patches/semihosting-*/*kmiri*.patch"
+names = ["semihosting-*"]
+why = "the directory of a crate's patches has the crate's name; used by kernel/kernel/src/lib.rs:98 (output), :992 (command line) and kernel/kernel/src/coverage.rs:16"
