@@ -11,7 +11,11 @@ that state and fails without it, as `wait_timeout_while` does. Test x always
 fails. Test b stops the kernel: it makes no progress (TIMEOUT) or hits
 Undefined Behavior (ABORT). The sweep must start a new kernel in which a runs
 again before c, so c passes as in one native kernel that runs every test, and
-x, run again there, fails again without a `<runner>` line for it.
+x, run again there, fails again without a `<runner>` line for it. After the
+last test the kernel takes longer to exit than a test may take, as the runner
+does when it frees a long list of tests: no `<runner>` line for that either.
+A kernel that never exits is killed after BUILD_TIMEOUT and does get that line,
+RUNNER-stuck; the results of its tests stay.
 """
 import os, subprocess, sys, tempfile
 
@@ -39,13 +43,16 @@ for t in [t for t in tests if not names or t in names]:
         failed = True
         continue
     print(" ok", flush=True)
+print("\ntest result: done.", flush=True)
+# More than PER_TEST and the sweep's polling interval, or forever.
+time.sleep(8 if os.environ["FAKE_EXIT"] == "slow" else 3600)
 if failed:
     sys.exit(1)
 print("power off: Success", flush=True)
 '''
 
 
-def sweep(mode):
+def sweep(mode, fake_exit, build_timeout):
     tmp = tempfile.mkdtemp(prefix="ktest-sweep-test-")
     bin_dir, crate, out = (os.path.join(tmp, d) for d in ("bin", "crate", "out"))
     os.makedirs(bin_dir)
@@ -55,7 +62,7 @@ def sweep(mode):
         f.write(FAKE_CARGO)
     os.chmod(cargo, 0o755)
     env = dict(os.environ, PATH=bin_dir + os.pathsep + os.environ["PATH"], FAKE_B=mode,
-               PER_TEST="2")
+               FAKE_EXIT=fake_exit, PER_TEST="2", BUILD_TIMEOUT=build_timeout)
     subprocess.run([sys.executable, SWEEP, crate, out], env=env, check=True,
                    stdout=subprocess.DEVNULL)
     rows = [l.rstrip("\n").split("\t") for l in open(os.path.join(out, "ledger.tsv"))]
@@ -64,13 +71,15 @@ def sweep(mode):
 
 def main():
     failed = False
-    for mode, dead in (("hang", "TIMEOUT"), ("ub", "ABORT")):
+    for mode, dead, fake_exit, build_timeout, runner in (
+            ("hang", "TIMEOUT", "slow", "60", []), ("ub", "ABORT", "slow", "60", []),
+            ("ub", "ABORT", "never", "5", [("<runner>", "RUNNER-stuck", "run001")])):
         want = [("a", "ok", "run000"), ("x", "FAILED", "run000"), ("b", dead, "run000"),
-                ("c", "ok", "run001"), ("d", "ok", "run001")]
-        got = sweep(mode)
+                ("c", "ok", "run001"), ("d", "ok", "run001")] + runner
+        got = sweep(mode, fake_exit, build_timeout)
         ok = got == want
         failed |= not ok
-        print(f"{'ok' if ok else 'FAILED'}: b {dead}: {got}" + ("" if ok else f", want {want}"))
+        print(f"{'ok' if ok else 'FAILED'}: b {dead}, exit {fake_exit}: {got}" + ("" if ok else f", want {want}"))
     sys.exit(1 if failed else 0)
 
 
