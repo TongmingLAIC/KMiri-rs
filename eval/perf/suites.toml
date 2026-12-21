@@ -143,7 +143,7 @@ cmd = '''bash run.sh build >$PERF_RUN/build.log 2>&1 || exit 3; bash run.sh test
 [[suite]]
 kernel = "dragonos"
 name = "boot-init"
-what = "the kernel from its entry to the init program of tools/kmiri (9 system calls) and the power-off; not a test batch"
+what = "the kernel from its entry to the init program of tools/kmiri (7 system calls) and the power-off; not a test batch"
 cwd = "DragonOS"
 tests = 1
 done = 'Power down'
@@ -157,5 +157,6 @@ warmup = true
 cmd = '''bash $PERF_ROOT/eval/perf/dragonos-native.sh'''
 
 [suite.kmiri]
-# As the port runs it (tools/kmiri/run.sh, the initramfs configuration).
+# As the port runs it (tools/kmiri/run.sh, the initramfs configuration). Its
+# program also computes for 20 ms of the machine's time, which natively it does not.
 cmd = '''bash tools/kmiri/run.sh'''
