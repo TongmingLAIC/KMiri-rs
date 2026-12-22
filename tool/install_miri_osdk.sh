@@ -7,7 +7,7 @@ CWD=${CWD:=$PWD}
 # Install miri.
 cd "${CWD}"/kmiri
 # cargo clean
-./miri install --debug
+./miri install
 
 # Install osdk.
 cd "${CWD}"/asterinas

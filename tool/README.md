@@ -47,6 +47,15 @@ summary counts such kills. A test starts only while there is memory for it
 (`MEM_FREE`, `MEM_SLOT`). See the head of `full-test.sh` for all knobs; run it
 with `nice` on a machine people work at.
 
+Results and times are taken with one build of the interpreter: the one that
+`make install` in `kmiri/` and `./miri install` give. It is optimized and has
+no internal assertions, but an integer overflow in the interpreter stops it.
+`make install DEBUG=--debug` (or `./miri install --debug`) installs the build
+with the assertions, for work on the interpreter; it is about 20% slower, so
+do not compare times between the two. The interpreter's own tests
+(`./miri test`) always build and use the one with the assertions. A report
+names the build by the SHA-256 of `miri`.
+
 `full-test.sh` needs an environment whose rustup toolchain KMiri may be
 installed into (`make install` puts `miri` into the `nightly-2026-11-16`
 toolchain, whose `bin` must be on `PATH`), and the BlueOS requirements
