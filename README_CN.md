@@ -85,7 +85,7 @@ kmiri 是执行时检查工具。只有实际被解释执行到的路径，才�
 
 ```bash
 cd kmiri
-./miri install --debug
+./miri install
 cd ../tests/init
 OSDK_LOCAL_DEV=1 cargo osdk miri test
 ```
