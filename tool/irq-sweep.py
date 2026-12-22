@@ -86,6 +86,10 @@ def outcome(rc, log_path):
     m = re.search(r"(?m)^error: (device access blocked by address translation: .*)$", text)
     if m:
         return injected, "blocked", m.group(1)
+    # The kernel broke the rules of handing memory to devices.
+    m = re.search(r"(?m)^error: (DMA rule violation: .*)$", text)
+    if m:
+        return injected, "dma", m.group(1)
     if rc is None:
         return injected, "timeout", ""
     if rc != 0:
