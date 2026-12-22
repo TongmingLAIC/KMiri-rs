@@ -151,8 +151,9 @@ if has ui; then
   touch "$OUT/ui/done"
   cmp=""
   if [ -n "$PREV" ]; then
-    # A failure is new if no suite of the earlier run had it.
-    prevfail() { cat "$PREV"/ui/*.fail | grep -v -x -F "$(printf 'FAILED TEST: %s\n' $UI_SKIP)" | sort -u; }
+    # A failure is new if no suite of the earlier run had it. (What the earlier
+    # run itself found gone or new is not a suite.)
+    prevfail() { find "$PREV/ui" -name '*.fail' ! -name gone.fail ! -name new.fail -exec cat {} + | grep -v -x -F "$(printf 'FAILED TEST: %s\n' $UI_SKIP)" | sort -u; }
     comm -13 <(prevfail) <(cat "$OUT"/ui/*.fail | sort -u) > "$OUT/ui/new.fail"
     cmp=" new-failures=$(wc -l < "$OUT/ui/new.fail")"
     if [ -z "${UI_ARGS:-}" ]; then
