@@ -21,7 +21,7 @@ extern crate alloc;
 
 use ostd::{
     io::IoMem,
-    mm::{HasPaddr, VmIo, VmIoOnce, dma::DmaCoherent},
+    mm::{HasDaddr, VmIo, VmIoOnce, dma::DmaCoherent},
 };
 
 /// The registers of the device in `kmiri.toml`.
@@ -60,15 +60,18 @@ impl Blk {
         blk.set_reg(0x070, 0);
         blk.set_reg(0x070, 1 | 2);
         blk.set_reg(0x014, 1);
-        assert_eq!(blk.reg(0x010) & 1, 1, "VIRTIO_F_VERSION_1");
+        let features = blk.reg(0x010);
+        assert_eq!(features & 1, 1, "VIRTIO_F_VERSION_1");
+        // A machine that translates the device's addresses (`translation.toml`)
+        // offers VIRTIO_F_ACCESS_PLATFORM too, and the driver has to accept it.
         blk.set_reg(0x024, 1);
-        blk.set_reg(0x020, 1);
+        blk.set_reg(0x020, features & (1 | 2));
         blk.set_reg(0x070, 1 | 2 | 8);
         assert_eq!(blk.reg(0x070) & 8, 8, "FEATURES_OK");
         blk.set_reg(0x030, 0);
         assert!(blk.reg(0x034) >= u32::from(QUEUE_SIZE));
         blk.set_reg(0x038, u32::from(QUEUE_SIZE));
-        let base = blk.dma.paddr() as u64;
+        let base = blk.dma.daddr() as u64;
         for (reg, offset) in [(0x080, DESC), (0x090, AVAIL), (0x0a0, USED)] {
             let addr = base + offset as u64;
             blk.set_reg(reg, addr as u32);
@@ -95,14 +98,14 @@ impl Blk {
         self.dma.write_val(desc + 14, &next).unwrap();
     }
 
-    /// Reads `sector` into the 512 bytes at physical address `buf`, and
+    /// Reads `sector` into the 512 bytes at device address `buf`, and
     /// returns the request's status byte.
     fn read_sector(&self, sector: u64, buf: usize) -> u8 {
         self.dma.write_val(HEADER, &0u32).unwrap(); // VIRTIO_BLK_T_IN
         self.dma.write_val(HEADER + 4, &0u32).unwrap();
         self.dma.write_val(HEADER + 8, &sector).unwrap();
         self.dma.write_val(STATUS, &0xffu8).unwrap();
-        let base = self.dma.paddr();
+        let base = self.dma.daddr();
         self.set_desc(0, base + HEADER, 16, 1, 1);
         self.set_desc(1, buf, SECTOR_SIZE as u32, 2 | 1, 2);
         self.set_desc(2, base + STATUS, 1, 2, 0);
@@ -124,7 +127,7 @@ impl Blk {
 fn kernel_main() {
     let blk = Blk::new();
 
-    let status = blk.read_sector(1, blk.dma.paddr() + DATA);
+    let status = blk.read_sector(1, blk.dma.daddr() + DATA);
     assert_eq!(status, 0);
     for i in 0..SECTOR_SIZE {
         let byte: u8 = blk.dma.read_val(DATA + i).unwrap();

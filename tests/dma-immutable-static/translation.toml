@@ -1,0 +1,33 @@
+# `kmiri.toml`, but the device accesses memory through address translation (an
+# IOMMU): it reaches only what the kernel maps for it, at the device addresses
+# that the kernel chooses. The control read completes as without
+# translation; the write to the static, at its physical address, is blocked.
+page_table = true
+dma_translation = true
+total_mem_size = 0x200_0000
+
+[irq]
+tick_interval_basic_blocks = 0
+inject_at_basic_blocks = []
+random_injection_rate = 0.0
+random_seed = 0
+trace = false
+
+[[virtio_blk]]
+base_addr = 0xfeb0_0000
+irq = 16
+capacity_sectors = 8
+
+# Every CPU has a TLB: the kernel must flush the mappings it changes.
+[tlb]
+
+# What the linker script collects into arrays, between a start and an end symbol.
+[[link_section]]
+name = ".ex_table"
+start = "__ex_table"
+end = "__ex_table_end"
+
+[[link_section]]
+name = ".init_array"
+start = "__sinit_array"
+end = "__einit_array"

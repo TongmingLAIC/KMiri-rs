@@ -43,6 +43,7 @@ BOS_SMOKE = [
 
 VIRTIO = {"ui": ["virtio", "dma"], "ast": ["virtio-blk-microvm", "virtio-rng-q35", "virtio-console-q35",
           "virtio-net-q35", "virtio-keyboard-q35", "dma-immutable-static", "dma-immutable-static-irq",
+          "virtio-rng-q35-translation", "dma-stale-buffer-translation",
           "mmio-floating-bus"], "kt": ["kernel/core/comps/virtio"]}
 
 
