@@ -101,11 +101,11 @@ expect = ">=0"
 [[step]]   # read(cfd, buf + 0x200, 0x100): the command line and a newline
 nr = 0
 args = ["$cfd", "$buf+0x200", "0x100"]
-expect = "74"
+expect = "111"
 
 [[step]]
 check = "$buf+0x200"
-data = "SHELL=/bin/sh LOGNAME=root HOME=/ USER=root PATH=/bin:/benchmark -- sh -l\n"
+data = "SHELL=/bin/sh LOGNAME=root HOME=/ USER=root PATH=/bin:/benchmark console=hvc0 loglevel=error earlycon -- sh -l\n"
 
 [[step]]   # exit_group(0)
 nr = 231
