@@ -13,7 +13,7 @@ one function, each in a run of its own:
    with --hold, holds back until then) one interrupt at that point.
 3. OUT_DIR/results.tsv has one line per point: block, statement, source
    location, how often the injection fired, the outcome (`ok`, `ub`, `panic`,
-   `unsupported`, `blocked`, `timeout`) and the first line of the report.
+   `unsupported`, `blocked`, `dma`, `timeout`) and the first line of the report.
 
 That covers every way a single interrupt can fall into the function on the
 path this program takes. It says nothing about other paths or about two
