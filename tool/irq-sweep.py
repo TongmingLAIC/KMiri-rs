@@ -52,7 +52,7 @@ from collections import Counter
 ASTERINAS_CMD = ('OSDK_LOCAL_DEV=1 MIRIFLAGS="-Zkmiri-toml=$KMIRI_TOML '
                  '-Zmiri-permissive-provenance $KMIRI_FLAGS" cargo osdk miri test')
 POINT = re.compile(r"KMiri IRQ point: fn=(.+?) block=(\d+) statement=(\d+) kind=(\S+) "
-                   r"eligible=(\S+) span=(\S+?):(\d+):(\d+): ")
+                   r"eligible=(\S+) span=(?:(\S+?):(\d+):(\d+): |no-location)")
 
 
 def with_irq(toml, lines):
@@ -144,11 +144,20 @@ def main():
         shutil.rmtree(list_dir)
         copies.remove(list_dir)
         seen = {}
-        for m in POINT.finditer(open(out + "/list.log", errors="replace").read()):
+        listed = open(out + "/list.log", errors="replace").read()
+        if len(POINT.findall(listed)) != listed.count("KMiri IRQ point: "):
+            sys.exit(f"cannot read every `KMiri IRQ point` line of {out}/list.log")
+        for m in POINT.finditer(listed):
             fn, block, stmt, _kind, eligible, path, line, _col = m.groups()
             if args.exact and fn != args.function:
                 continue
-            seen.setdefault((int(block), int(stmt)), (eligible == "true", f"{os.path.basename(path)}:{line}", fn))
+            # A point reached with interrupts on and also with them off (in a handler,
+            # say) is listed once for each, in the order the program got there.
+            point = (int(block), int(stmt))
+            if eligible == "true" or point not in seen:
+                # Code that the compiler made has no place in the source.
+                place = f"{os.path.basename(path)}:{line}" if path else "no-location"
+                seen[point] = (eligible == "true", place, fn)
         if not seen:
             sys.exit(f"no point of a function matching `{args.function}` was reached "
                      f"(exit status {rc}, see {out}/list.log)")
