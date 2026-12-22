@@ -84,11 +84,12 @@ kmiri 是执行时检查工具。只有实际被解释执行到的路径，才�
 安装本地 Miri 工具，并通过 OSDK 集成运行目标内核测试：
 
 ```bash
-cd kmiri
-./miri install
-cd ../tests/init
-OSDK_LOCAL_DEV=1 cargo osdk miri test
+./tool/install_miri_osdk.sh
+cd tests/init
+OSDK_LOCAL_DEV=1 MIRIFLAGS="-Zkmiri-toml=$PWD/../asterinas.toml -Zmiri-permissive-provenance -Zmiri-tree-borrows" cargo osdk miri test
 ```
+
+`tests/asterinas.toml` 描述机器。不给机器配置，KMiri 就没有页表，Asterinas 一启动就停。
 
 具体命令可能会随着所选 Asterinas、OSDK、Rust nightly 和 kmiri 分支变化。请使用当前工作区固定的版本组合。
 
