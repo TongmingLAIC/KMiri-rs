@@ -1,4 +1,5 @@
 target/
+target-translation/
 __pycache__/
 /vivo-blueos/*
 !/vivo-blueos/Dockerfile

@@ -41,7 +41,9 @@
 # systemd user sessions runs without one too.
 #
 # OUT_DIR: summary (one line per part with seconds and the comparison),
-# ui/<suite>.fail, ast/times.txt, bos.tsv, kt/ (ktest-par.py output); logs next
+# ui/<suite>.fail, ast/times.txt, bos.tsv, kt/ (ktest-par.py output),
+# kt-translation.tsv (the ktests about DMA once more, on a machine that
+# translates the addresses of devices, tests/asterinas-ktest-translation.toml); logs next
 # to them.
 set -u
 K=$(cd "$(dirname "$0")/.." && pwd)
@@ -196,7 +198,9 @@ part_ast() {
     esac > "$L/$1.log" 2>&1
     local rc=$?; echo "$1 rc=$rc $(( $(date +%s) - s1 ))s" >> "$L/times.txt"
     # Each test builds into its own target directory (0.7-2.2 GB); keep it only for a failure.
-    [ $rc = 0 ] && [ -d "$K/tests/$1/target" ] && rm -rf "$K/tests/$1/target"
+    # A `-translation` test has one of its own next to that of the test it repeats.
+    local target=$K/tests/$1/target; case "$1" in *-translation) target=$K/tests/${1%-translation}/target-translation ;; esac
+    [ $rc = 0 ] && [ -d "$target" ] && rm -rf "$target"
   }
   export -f run_one; export K L OUT
   [ -n "${AST_TESTS:-}" ] && tests=$AST_TESTS || tests="ktest-runner $tests"
@@ -241,6 +245,28 @@ part_bos() {
   log "bos $(( $(date +%s) - s ))s rc=$rc tests=$(wc -l < "$OUT/bos.tsv") $(cut -f2 "$OUT/bos.tsv" | sort | uniq -c | awk '{printf "%s=%s ", $2, $1}')$cmp"
 }
 
+# The ktests about DMA once more, on a machine that translates the addresses of
+# devices: each must end as it did without translation (kt.tsv).
+part_kt_translation() {
+  local s=$(date +%s) c d names; mkdir -p "$OUT/kt-translation"
+  for c in ostd kernel/libs/dma-pool kernel/core/comps/nvme; do
+    d=${c//\//_}
+    names=$(awk -F'\t' -v c="$d" '$1 == c && $2 ~ /^ostd::mm::dma::|^dma_pool::|^aster_nvme::/ {print $2}' "$OUT/kt.tsv")
+    [ -n "$names" ] || continue
+    # shellcheck disable=SC2086
+    (cd "$K/asterinas" && OSDK_LOCAL_DEV=1 PER_TEST=${PER_TEST:-300} CARGO_TARGET_DIR="$OUT/kt-translation/$d.target" \
+       MIRIFLAGS="-Zkmiri-toml=$K/tests/asterinas-ktest-translation.toml -Zmiri-permissive-provenance -Zmiri-tree-borrows" \
+       "$OUT/slot.sh" 1 python3 "$K/tool/ktest-sweep.py" "$c" "$OUT/kt-translation/$d" $names) > "$OUT/kt-translation/$d.log" 2>&1 &
+  done
+  wait
+  rm -rf "$OUT"/kt-translation/*.target
+  for f in "$OUT"/kt-translation/*/ledger.tsv; do
+    [ -f "$f" ] && awk -F'\t' -v c="$(basename "$(dirname "$f")")" '$1 != "<runner>" {print c "\t" $1 "\t" $2}' "$f"
+  done | sort -u > "$OUT/kt-translation.tsv"
+  local differ; differ=$(comm -13 "$OUT/kt.tsv" "$OUT/kt-translation.tsv" | cut -f2,3 | tr '\t\n' '= ')
+  log "kt-translation $(( $(date +%s) - s ))s tests=$(wc -l < "$OUT/kt-translation.tsv") other-outcome-than-without=[${differ}]"
+}
+
 part_kt() {
   local s=$(date +%s) prev=()
   [ -n "$PREV" ] && [ -d "$PREV/kt" ] && prev=(--prev "$PREV/kt")
@@ -258,6 +284,7 @@ part_kt() {
   if [ -n "$PREV" ] && [ -f "$PREV/kt.tsv" ]; then
     cmp=$(compare "$PREV/kt.tsv" "$OUT/kt.tsv" "$OUT/kt.diff" $([ -z "${KT_SUBSET:-}" ] && echo full))
   fi
+  part_kt_translation
   log "kt $(( $(date +%s) - s ))s tests=$(wc -l < "$OUT/kt.tsv") $(cut -f3 "$OUT/kt.tsv" | sort | uniq -c | awk '{printf "%s=%s ", $2, $1}')$cmp"
 }
 
