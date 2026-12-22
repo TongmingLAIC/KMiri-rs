@@ -148,7 +148,11 @@ def main():
             fn, block, stmt, _kind, eligible, path, line, _col = m.groups()
             if args.exact and fn != args.function:
                 continue
-            seen.setdefault((int(block), int(stmt)), (eligible == "true", f"{os.path.basename(path)}:{line}", fn))
+            # A point reached with interrupts on and also with them off (in a handler,
+            # say) is listed once for each, in the order the program got there.
+            point = (int(block), int(stmt))
+            if eligible == "true" or point not in seen:
+                seen[point] = (eligible == "true", f"{os.path.basename(path)}:{line}", fn)
         if not seen:
             sys.exit(f"no point of a function matching `{args.function}` was reached "
                      f"(exit status {rc}, see {out}/list.log)")
