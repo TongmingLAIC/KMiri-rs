@@ -28,3 +28,11 @@ jobs:
 
       - name: Self-test of tool/port-neutral.py on a made-up kernel
         run: python3 tool/test-port-neutral.py
+
+  irq-sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Self-test of tool/irq-sweep.py on a made-up kernel
+        run: python3 tool/test-irq-sweep.py
