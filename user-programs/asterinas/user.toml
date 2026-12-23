@@ -1,0 +1,9 @@
+
+# A timer interrupt while the program computes (`spin`). KMiri moves the clock to
+# where the timer expires.
+[[irq.inject]]
+source = "timer"
+function = "black_box"
+within = "kmiri_user::spin"
+block = 0
+occurrence = 100

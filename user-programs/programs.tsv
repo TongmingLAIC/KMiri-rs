@@ -1,0 +1,9 @@
+# The program	the name of its process (-: it is the first process itself)	the directory it starts in, after the mounts of Asterinas' init script (-: none)	the programs that it execs, FILE=PROGRAM
+asterinas/user	user	-	-
+asterinas/user_fork	user_fork	-	-
+asterinas/user_thread	user_thread	-	-
+asterinas/user_signal	user_signal	-	-
+asterinas/user_exec	user_exec	-	worker=exec_worker
+dragonos/user	user	-	-
+dragonos/user_irq	-	-	-
+dragonos/user_smp	-	-	-
