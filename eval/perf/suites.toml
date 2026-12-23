@@ -137,7 +137,7 @@ cmd = '''bash $PERF_ROOT/eval/perf/blueos-native.sh'''
 # As the repository runs the unit-test kernel (blueos/run.sh test, its
 # default flags).
 passed_line = '^\[       OK \]'
-failed_line = '^(Oops: |error: (Undefined Behavior|unsupported operation))'
+failed_line = '^(Oops: |error: (Undefined Behavior|machine rule violation|unsupported operation))'
 cmd = '''bash run.sh build >$PERF_RUN/build.log 2>&1 || exit 3; bash run.sh test 3000'''
 
 [[suite]]
