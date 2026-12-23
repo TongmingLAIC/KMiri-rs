@@ -1,0 +1,15 @@
+
+# Two timer interrupts in the loop of busy.rs. KMiri moves the clock to where the
+# timer expires: first for the prompt of the process console, which is due a
+# while after the start, then for the application's alarm.
+[[irq.inject]]
+source = "timer"
+function = "busy::compute"
+block = 0
+occurrence = 5
+
+[[irq.inject]]
+source = "timer"
+function = "busy::compute"
+block = 0
+occurrence = 10
