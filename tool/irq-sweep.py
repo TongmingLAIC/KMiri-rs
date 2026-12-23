@@ -13,7 +13,7 @@ one function, each in a run of its own:
    with --hold, holds back until then) one interrupt at that point.
 3. OUT_DIR/results.tsv has one line per point: block, statement, source
    location, how often the injection fired, the outcome (`ok`, `ub`, `panic`,
-   `unsupported`, `blocked`, `timeout`) and the first line of the report.
+   `unsupported`, `machine`, `timeout`) and the first line of the report.
 
 That covers every way a single interrupt can fall into the function on the
 path this program takes. It says nothing about other paths or about two
@@ -52,7 +52,7 @@ from collections import Counter
 ASTERINAS_CMD = ('OSDK_LOCAL_DEV=1 MIRIFLAGS="-Zkmiri-toml=$KMIRI_TOML '
                  '-Zmiri-permissive-provenance $KMIRI_FLAGS" cargo osdk miri test')
 POINT = re.compile(r"KMiri IRQ point: fn=(.+?) block=(\d+) statement=(\d+) kind=(\S+) "
-                   r"eligible=(\S+) span=(\S+?):(\d+):(\d+): ")
+                   r"eligible=(\S+) span=(?:(\S+?):(\d+):(\d+): |no-location)")
 
 
 def with_irq(toml, lines):
@@ -81,11 +81,11 @@ def outcome(rc, log_path):
     m = re.search(r"(?m)^error: (unsupported operation: .*)$", text)
     if m:
         return injected, "unsupported", m.group(1)
-    # A device's access to memory that the kernel did not hand to it, on a
-    # machine that translates device addresses.
-    m = re.search(r"(?m)^error: (device access blocked by address translation: .*)$", text)
+    # The kernel broke a rule of the machine: about page frames, cached
+    # translations, or the memory of devices.
+    m = re.search(r"(?m)^error: (machine rule violation \((?:frame|translation|dma)\): .*)$", text)
     if m:
-        return injected, "blocked", m.group(1)
+        return injected, "machine", m.group(1)
     if rc is None:
         return injected, "timeout", ""
     if rc != 0:
@@ -140,11 +140,20 @@ def main():
         shutil.rmtree(list_dir)
         copies.remove(list_dir)
         seen = {}
-        for m in POINT.finditer(open(out + "/list.log", errors="replace").read()):
+        listed = open(out + "/list.log", errors="replace").read()
+        if len(POINT.findall(listed)) != listed.count("KMiri IRQ point: "):
+            sys.exit(f"cannot read every `KMiri IRQ point` line of {out}/list.log")
+        for m in POINT.finditer(listed):
             fn, block, stmt, _kind, eligible, path, line, _col = m.groups()
             if args.exact and fn != args.function:
                 continue
-            seen.setdefault((int(block), int(stmt)), (eligible == "true", f"{os.path.basename(path)}:{line}", fn))
+            # A point reached with interrupts on and also with them off (in a handler,
+            # say) is listed once for each, in the order the program got there.
+            point = (int(block), int(stmt))
+            if eligible == "true" or point not in seen:
+                # Code that the compiler made has no place in the source.
+                place = f"{os.path.basename(path)}:{line}" if path else "no-location"
+                seen[point] = (eligible == "true", place, fn)
         if not seen:
             sys.exit(f"no point of a function matching `{args.function}` was reached "
                      f"(exit status {rc}, see {out}/list.log)")

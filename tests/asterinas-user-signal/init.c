@@ -103,8 +103,22 @@ static void H_on_usr1(long a0, long a1, long a2) {
     L2: ;
     { static const unsigned char d[] = {117,115,114,49}; unsigned char *p = (unsigned char *)(v_buf + (long)(0x100UL)); for (int k = 0; k < 4; k++) p[k] = d[k]; step("on_usr1 ", 2, "wrote ", 4); }
     L3: ;
-    return;
+    { unsigned long vv = (v_arg); unsigned char d[8]; for (int k = 0; k < 8; k++) d[k] = vv >> (8 * k); unsigned char *p = (unsigned char *)(v_buf + (long)(0x110UL)); for (int k = 0; k < 8; k++) p[k] = d[k]; step("on_usr1 ", 3, "wrote ", 8); }
     L4: ;
+    { volatile unsigned char *p = (unsigned char *)(v_buf + (long)(0x110UL)); unsigned long r = 0; for (int k = 8 - 1; k >= 0; k--) r = r << 8 | p[k]; step("on_usr1 ", 4, "loaded ", (long)r);
+      if ((long)r != (long)(10UL)) step("on_usr1 ", 4, "EXPECT-FAIL wanted ", (long)(10UL));
+    }
+    L5: ;
+    { volatile unsigned char *p = (unsigned char *)(v_arg_2 + (long)(16UL)); unsigned long r = 0; for (int k = 8 - 1; k >= 0; k--) r = r << 8 | p[k]; step("on_usr1 ", 5, "loaded ", (long)r);
+      if ((long)r != (v_buf + (long)(0x1000UL))) step("on_usr1 ", 5, "EXPECT-FAIL wanted ", (v_buf + (long)(0x1000UL)));
+    }
+    L6: ;
+    { volatile unsigned char *p = (unsigned char *)(v_arg_2 + (long)(32UL)); unsigned long r = 0; for (int k = 8 - 1; k >= 0; k--) r = r << 8 | p[k]; step("on_usr1 ", 6, "loaded ", (long)r);
+      if ((long)r != ((long)(0x800UL))) step("on_usr1 ", 6, "EXPECT-FAIL wanted ", ((long)(0x800UL)));
+    }
+    L7: ;
+    return;
+    L8: ;
 }
 static void H_on_usr2(long a0, long a1, long a2) {
     v_arg = a0; v_arg_1 = a1; v_arg_2 = a2;
@@ -121,8 +135,22 @@ static void H_on_usr2(long a0, long a1, long a2) {
     L2: ;
     { static const unsigned char d[] = {117,115,114,50}; unsigned char *p = (unsigned char *)(v_buf + (long)(0x180UL)); for (int k = 0; k < 4; k++) p[k] = d[k]; step("on_usr2 ", 2, "wrote ", 4); }
     L3: ;
-    return;
+    { unsigned long vv = (v_arg); unsigned char d[8]; for (int k = 0; k < 8; k++) d[k] = vv >> (8 * k); unsigned char *p = (unsigned char *)(v_buf + (long)(0x190UL)); for (int k = 0; k < 8; k++) p[k] = d[k]; step("on_usr2 ", 3, "wrote ", 8); }
     L4: ;
+    { volatile unsigned char *p = (unsigned char *)(v_buf + (long)(0x190UL)); unsigned long r = 0; for (int k = 8 - 1; k >= 0; k--) r = r << 8 | p[k]; step("on_usr2 ", 4, "loaded ", (long)r);
+      if ((long)r != (long)(12UL)) step("on_usr2 ", 4, "EXPECT-FAIL wanted ", (long)(12UL));
+    }
+    L5: ;
+    { volatile unsigned char *p = (unsigned char *)(v_arg_2 + (long)(16UL)); unsigned long r = 0; for (int k = 8 - 1; k >= 0; k--) r = r << 8 | p[k]; step("on_usr2 ", 5, "loaded ", (long)r);
+      if ((long)r != (v_buf + (long)(0x1000UL))) step("on_usr2 ", 5, "EXPECT-FAIL wanted ", (v_buf + (long)(0x1000UL)));
+    }
+    L6: ;
+    { volatile unsigned char *p = (unsigned char *)(v_arg_2 + (long)(32UL)); unsigned long r = 0; for (int k = 8 - 1; k >= 0; k--) r = r << 8 | p[k]; step("on_usr2 ", 6, "loaded ", (long)r);
+      if ((long)r != ((long)(0x800UL))) step("on_usr2 ", 6, "EXPECT-FAIL wanted ", ((long)(0x800UL)));
+    }
+    L7: ;
+    return;
+    L8: ;
 }
 void _start(void) {
     L0: ;
@@ -138,120 +166,129 @@ void _start(void) {
     L3: ;
     { static const unsigned char d[] = {122}; unsigned char *p = (unsigned char *)(v_buf + (long)(0x520UL)); for (int k = 0; k < 1; k++) p[k] = d[k]; step("", 3, "wrote ", 1); }
     L4: ;
-    { unsigned long vv = ((long)H_on_usr1); unsigned char d[8]; for (int k = 0; k < 8; k++) d[k] = vv >> (8 * k); unsigned char *p = (unsigned char *)(v_buf); for (int k = 0; k < 8; k++) p[k] = d[k]; step("", 4, "wrote ", 8); }
+    { unsigned long vv = (v_buf + (long)(0x1000UL)); unsigned char d[8]; for (int k = 0; k < 8; k++) d[k] = vv >> (8 * k); unsigned char *p = (unsigned char *)(v_buf + (long)(0x540UL)); for (int k = 0; k < 8; k++) p[k] = d[k]; step("", 4, "wrote ", 8); }
     L5: ;
-    { unsigned long vv = (long)(0x14000004UL); unsigned char d[8]; for (int k = 0; k < 8; k++) d[k] = vv >> (8 * k); unsigned char *p = (unsigned char *)(v_buf + (long)(8UL)); for (int k = 0; k < 8; k++) p[k] = d[k]; step("", 5, "wrote ", 8); }
+    { unsigned long vv = (long)(0x800UL); unsigned char d[8]; for (int k = 0; k < 8; k++) d[k] = vv >> (8 * k); unsigned char *p = (unsigned char *)(v_buf + (long)(0x550UL)); for (int k = 0; k < 8; k++) p[k] = d[k]; step("", 5, "wrote ", 8); }
     L6: ;
-    { unsigned long vv = ((long)H_restorer); unsigned char d[8]; for (int k = 0; k < 8; k++) d[k] = vv >> (8 * k); unsigned char *p = (unsigned char *)(v_buf + (long)(16UL)); for (int k = 0; k < 8; k++) p[k] = d[k]; step("", 6, "wrote ", 8); }
+    { long r = sc(131, (v_buf + (long)(0x540UL)), (long)(0UL), 0, 0, 0, 0);
+      step("", 6, "returned ", r);
+      if (r != (long)(0UL)) step("", 6, "EXPECT-FAIL wanted ", (long)(0UL));
+    }
     L7: ;
-    { unsigned long vv = (long)(0UL); unsigned char d[8]; for (int k = 0; k < 8; k++) d[k] = vv >> (8 * k); unsigned char *p = (unsigned char *)(v_buf + (long)(24UL)); for (int k = 0; k < 8; k++) p[k] = d[k]; step("", 7, "wrote ", 8); }
+    { unsigned long vv = ((long)H_on_usr1); unsigned char d[8]; for (int k = 0; k < 8; k++) d[k] = vv >> (8 * k); unsigned char *p = (unsigned char *)(v_buf); for (int k = 0; k < 8; k++) p[k] = d[k]; step("", 7, "wrote ", 8); }
     L8: ;
-    { long r = sc(13, (long)(10UL), (v_buf), (long)(0UL), (long)(8UL), 0, 0);
-      step("", 8, "returned ", r);
-      if (r != (long)(0UL)) step("", 8, "EXPECT-FAIL wanted ", (long)(0UL));
-    }
+    { unsigned long vv = (long)(0x14000004UL); unsigned char d[8]; for (int k = 0; k < 8; k++) d[k] = vv >> (8 * k); unsigned char *p = (unsigned char *)(v_buf + (long)(8UL)); for (int k = 0; k < 8; k++) p[k] = d[k]; step("", 8, "wrote ", 8); }
     L9: ;
-    { unsigned long vv = ((long)H_on_usr2); unsigned char d[8]; for (int k = 0; k < 8; k++) d[k] = vv >> (8 * k); unsigned char *p = (unsigned char *)(v_buf); for (int k = 0; k < 8; k++) p[k] = d[k]; step("", 9, "wrote ", 8); }
+    { unsigned long vv = ((long)H_restorer); unsigned char d[8]; for (int k = 0; k < 8; k++) d[k] = vv >> (8 * k); unsigned char *p = (unsigned char *)(v_buf + (long)(16UL)); for (int k = 0; k < 8; k++) p[k] = d[k]; step("", 9, "wrote ", 8); }
     L10: ;
-    { long r = sc(13, (long)(12UL), (v_buf), (long)(0UL), (long)(8UL), 0, 0);
-      step("", 10, "returned ", r);
-      if (r != (long)(0UL)) step("", 10, "EXPECT-FAIL wanted ", (long)(0UL));
-    }
+    { unsigned long vv = (long)(0UL); unsigned char d[8]; for (int k = 0; k < 8; k++) d[k] = vv >> (8 * k); unsigned char *p = (unsigned char *)(v_buf + (long)(24UL)); for (int k = 0; k < 8; k++) p[k] = d[k]; step("", 10, "wrote ", 8); }
     L11: ;
-    { long r = sc(39, 0, 0, 0, 0, 0, 0);
+    { long r = sc(13, (long)(10UL), (v_buf), (long)(0UL), (long)(8UL), 0, 0);
       step("", 11, "returned ", r);
-      v_pid = r;
-      if (!(r > (long)(0UL))) step("", 11, "EXPECT-FAIL wanted ", (long)(0UL));
+      if (r != (long)(0UL)) step("", 11, "EXPECT-FAIL wanted ", (long)(0UL));
     }
     L12: ;
-    { long r = sc(62, (v_pid), (long)(10UL), 0, 0, 0, 0);
-      step("", 12, "returned ", r);
-      if (r != (long)(0UL)) step("", 12, "EXPECT-FAIL wanted ", (long)(0UL));
-    }
+    { unsigned long vv = ((long)H_on_usr2); unsigned char d[8]; for (int k = 0; k < 8; k++) d[k] = vv >> (8 * k); unsigned char *p = (unsigned char *)(v_buf); for (int k = 0; k < 8; k++) p[k] = d[k]; step("", 12, "wrote ", 8); }
     L13: ;
-    { static const unsigned char d[] = {117,115,114,49}, m[] = {255,255,255,255}; volatile unsigned char *p = (unsigned char *)(v_buf + (long)(0x100UL)); int bad = -1; for (int k = 0; k < 4; k++) if ((p[k] ^ d[k]) & m[k]) { bad = k; break; } if (bad < 0) step("", 13, "checked ", 4); else step("", 13, "CHECK-FAIL at byte ", bad); }
+    { long r = sc(13, (long)(12UL), (v_buf), (long)(0UL), (long)(8UL), 0, 0);
+      step("", 13, "returned ", r);
+      if (r != (long)(0UL)) step("", 13, "EXPECT-FAIL wanted ", (long)(0UL));
+    }
     L14: ;
-    { long r = sc(293, (v_buf + (long)(0x200UL)), (long)(0UL), 0, 0, 0, 0);
+    { long r = sc(39, 0, 0, 0, 0, 0, 0);
       step("", 14, "returned ", r);
-      if (r != (long)(0UL)) step("", 14, "EXPECT-FAIL wanted ", (long)(0UL));
+      v_pid = r;
+      if (!(r > (long)(0UL))) step("", 14, "EXPECT-FAIL wanted ", (long)(0UL));
     }
     L15: ;
-    { volatile unsigned char *p = (unsigned char *)(v_buf + (long)(0x200UL)); unsigned long r = 0; for (int k = 4 - 1; k >= 0; k--) r = r << 8 | p[k]; step("", 15, "loaded ", (long)r);
-      v_rfd = (long)r;
-      if (!((long)r >= (long)(0UL))) step("", 15, "EXPECT-FAIL wanted ", (long)(0UL));
+    { long r = sc(62, (v_pid), (long)(10UL), 0, 0, 0, 0);
+      step("", 15, "returned ", r);
+      if (r != (long)(0UL)) step("", 15, "EXPECT-FAIL wanted ", (long)(0UL));
     }
     L16: ;
-    { volatile unsigned char *p = (unsigned char *)(v_buf + (long)(0x204UL)); unsigned long r = 0; for (int k = 4 - 1; k >= 0; k--) r = r << 8 | p[k]; step("", 16, "loaded ", (long)r);
-      v_wfd = (long)r;
-      if (!((long)r >= (long)(0UL))) step("", 16, "EXPECT-FAIL wanted ", (long)(0UL));
-    }
+    { static const unsigned char d[] = {117,115,114,49}, m[] = {255,255,255,255}; volatile unsigned char *p = (unsigned char *)(v_buf + (long)(0x100UL)); int bad = -1; for (int k = 0; k < 4; k++) if ((p[k] ^ d[k]) & m[k]) { bad = k; break; } if (bad < 0) step("", 16, "checked ", 4); else step("", 16, "CHECK-FAIL at byte ", bad); }
     L17: ;
-    { long r = sc(57, 0, 0, 0, 0, 0, 0);
-      if (r == 0) { v_child = 0; C_sender(); }
+    { long r = sc(293, (v_buf + (long)(0x200UL)), (long)(0UL), 0, 0, 0, 0);
       step("", 17, "returned ", r);
-      v_child = r;
-      if (!(r > (long)(0UL))) step("", 17, "EXPECT-FAIL wanted ", (long)(0UL));
+      if (r != (long)(0UL)) step("", 17, "EXPECT-FAIL wanted ", (long)(0UL));
     }
     L18: ;
-    { long r = sc(0, (v_rfd), (v_buf + (long)(0x300UL)), (long)(1UL), 0, 0, 0);
-      step("", 18, "returned ", r);
-      if (r != (long)(1UL)) step("", 18, "EXPECT-FAIL wanted ", (long)(1UL));
+    { volatile unsigned char *p = (unsigned char *)(v_buf + (long)(0x200UL)); unsigned long r = 0; for (int k = 4 - 1; k >= 0; k--) r = r << 8 | p[k]; step("", 18, "loaded ", (long)r);
+      v_rfd = (long)r;
+      if (!((long)r >= (long)(0UL))) step("", 18, "EXPECT-FAIL wanted ", (long)(0UL));
     }
     L19: ;
-    { static const unsigned char d[] = {122}, m[] = {255}; volatile unsigned char *p = (unsigned char *)(v_buf + (long)(0x300UL)); int bad = -1; for (int k = 0; k < 1; k++) if ((p[k] ^ d[k]) & m[k]) { bad = k; break; } if (bad < 0) step("", 19, "checked ", 1); else step("", 19, "CHECK-FAIL at byte ", bad); }
+    { volatile unsigned char *p = (unsigned char *)(v_buf + (long)(0x204UL)); unsigned long r = 0; for (int k = 4 - 1; k >= 0; k--) r = r << 8 | p[k]; step("", 19, "loaded ", (long)r);
+      v_wfd = (long)r;
+      if (!((long)r >= (long)(0UL))) step("", 19, "EXPECT-FAIL wanted ", (long)(0UL));
+    }
     L20: ;
-    { static const unsigned char d[] = {117,115,114,50}, m[] = {255,255,255,255}; volatile unsigned char *p = (unsigned char *)(v_buf + (long)(0x180UL)); int bad = -1; for (int k = 0; k < 4; k++) if ((p[k] ^ d[k]) & m[k]) { bad = k; break; } if (bad < 0) step("", 20, "checked ", 4); else step("", 20, "CHECK-FAIL at byte ", bad); }
+    { long r = sc(57, 0, 0, 0, 0, 0, 0);
+      if (r == 0) { v_child = 0; C_sender(); }
+      step("", 20, "returned ", r);
+      v_child = r;
+      if (!(r > (long)(0UL))) step("", 20, "EXPECT-FAIL wanted ", (long)(0UL));
+    }
     L21: ;
-    { long r = sc(61, (v_child), (v_buf + (long)(0x400UL)), (long)(0UL), (long)(0UL), 0, 0);
+    { long r = sc(0, (v_rfd), (v_buf + (long)(0x300UL)), (long)(1UL), 0, 0, 0);
       step("", 21, "returned ", r);
-      if (r != (v_child)) step("", 21, "EXPECT-FAIL wanted ", (v_child));
+      if (r != (long)(1UL)) step("", 21, "EXPECT-FAIL wanted ", (long)(1UL));
     }
     L22: ;
-    { volatile unsigned char *p = (unsigned char *)(v_buf + (long)(0x400UL)); unsigned long r = 0; for (int k = 4 - 1; k >= 0; k--) r = r << 8 | p[k]; step("", 22, "loaded ", (long)r);
-      v_st = (long)r;
-      if ((long)r != (long)(0UL)) step("", 22, "EXPECT-FAIL wanted ", (long)(0UL));
-    }
+    { static const unsigned char d[] = {122}, m[] = {255}; volatile unsigned char *p = (unsigned char *)(v_buf + (long)(0x300UL)); int bad = -1; for (int k = 0; k < 1; k++) if ((p[k] ^ d[k]) & m[k]) { bad = k; break; } if (bad < 0) step("", 22, "checked ", 1); else step("", 22, "CHECK-FAIL at byte ", bad); }
     L23: ;
-    { long r = sc(9, (long)(0UL), (long)(0x1000UL), (long)(3UL), (long)(0x21UL), (long)(-1L), (long)(0UL));
-      step("", 23, "returned ", r);
-      v_shm = r;
-      if (!(r > (long)(0UL))) step("", 23, "EXPECT-FAIL wanted ", (long)(0UL));
-    }
+    { static const unsigned char d[] = {117,115,114,50}, m[] = {255,255,255,255}; volatile unsigned char *p = (unsigned char *)(v_buf + (long)(0x180UL)); int bad = -1; for (int k = 0; k < 4; k++) if ((p[k] ^ d[k]) & m[k]) { bad = k; break; } if (bad < 0) step("", 23, "checked ", 4); else step("", 23, "CHECK-FAIL at byte ", bad); }
     L24: ;
-    { unsigned long vv = (long)(0UL); unsigned char d[4]; for (int k = 0; k < 4; k++) d[k] = vv >> (8 * k); unsigned char *p = (unsigned char *)(v_shm); for (int k = 0; k < 4; k++) p[k] = d[k]; step("", 24, "wrote ", 4); }
+    { long r = sc(61, (v_child), (v_buf + (long)(0x400UL)), (long)(0UL), (long)(0UL), 0, 0);
+      step("", 24, "returned ", r);
+      if (r != (v_child)) step("", 24, "EXPECT-FAIL wanted ", (v_child));
+    }
     L25: ;
-    { long r = sc(57, 0, 0, 0, 0, 0, 0);
-      if (r == 0) { v_waiter = 0; C_waiter(); }
-      step("", 25, "returned ", r);
-      v_waiter = r;
-      if (!(r > (long)(0UL))) step("", 25, "EXPECT-FAIL wanted ", (long)(0UL));
+    { volatile unsigned char *p = (unsigned char *)(v_buf + (long)(0x400UL)); unsigned long r = 0; for (int k = 4 - 1; k >= 0; k--) r = r << 8 | p[k]; step("", 25, "loaded ", (long)r);
+      v_st = (long)r;
+      if ((long)r != (long)(0UL)) step("", 25, "EXPECT-FAIL wanted ", (long)(0UL));
     }
     L26: ;
-    { long r = sc(202, (v_shm), (long)(1UL), (long)(1UL), (long)(0UL), (long)(0UL), (long)(0UL));
+    { long r = sc(9, (long)(0UL), (long)(0x1000UL), (long)(3UL), (long)(0x21UL), (long)(-1L), (long)(0UL));
       step("", 26, "returned ", r);
-      if (r != (long)(1UL)) goto L30;
+      v_shm = r;
+      if (!(r > (long)(0UL))) step("", 26, "EXPECT-FAIL wanted ", (long)(0UL));
     }
     L27: ;
-    { long r = sc(61, (v_waiter), (v_buf + (long)(0x400UL)), (long)(0UL), (long)(0UL), 0, 0);
-      step("", 27, "returned ", r);
-      if (r != (v_waiter)) step("", 27, "EXPECT-FAIL wanted ", (v_waiter));
-    }
+    { unsigned long vv = (long)(0UL); unsigned char d[4]; for (int k = 0; k < 4; k++) d[k] = vv >> (8 * k); unsigned char *p = (unsigned char *)(v_shm); for (int k = 0; k < 4; k++) p[k] = d[k]; step("", 27, "wrote ", 4); }
     L28: ;
-    { volatile unsigned char *p = (unsigned char *)(v_buf + (long)(0x400UL)); unsigned long r = 0; for (int k = 4 - 1; k >= 0; k--) r = r << 8 | p[k]; step("", 28, "loaded ", (long)r);
-      v_st2 = (long)r;
-      if ((long)r != (long)(0x500UL)) step("", 28, "EXPECT-FAIL wanted ", (long)(0x500UL));
+    { long r = sc(57, 0, 0, 0, 0, 0, 0);
+      if (r == 0) { v_waiter = 0; C_waiter(); }
+      step("", 28, "returned ", r);
+      v_waiter = r;
+      if (!(r > (long)(0UL))) step("", 28, "EXPECT-FAIL wanted ", (long)(0UL));
     }
     L29: ;
-    step("", 29, "exit_group ", (long)(0UL));
-    { long r = sc(231, (long)(0UL), 0, 0, 0, 0, 0);
+    { long r = sc(202, (v_shm), (long)(1UL), (long)(1UL), (long)(0UL), (long)(0UL), (long)(0UL));
       step("", 29, "returned ", r);
+      if (r != (long)(1UL)) goto L33;
     }
     L30: ;
-    { long r = sc(35, (v_buf + (long)(0x500UL)), (long)(0UL), 0, 0, 0, 0);
+    { long r = sc(61, (v_waiter), (v_buf + (long)(0x400UL)), (long)(0UL), (long)(0UL), 0, 0);
       step("", 30, "returned ", r);
-      if (r != (long)(0UL)) step("", 30, "EXPECT-FAIL wanted ", (long)(0UL));
+      if (r != (v_waiter)) step("", 30, "EXPECT-FAIL wanted ", (v_waiter));
     }
-    goto L26;
     L31: ;
+    { volatile unsigned char *p = (unsigned char *)(v_buf + (long)(0x400UL)); unsigned long r = 0; for (int k = 4 - 1; k >= 0; k--) r = r << 8 | p[k]; step("", 31, "loaded ", (long)r);
+      v_st2 = (long)r;
+      if ((long)r != (long)(0x500UL)) step("", 31, "EXPECT-FAIL wanted ", (long)(0x500UL));
+    }
+    L32: ;
+    step("", 32, "exit_group ", (long)(0UL));
+    { long r = sc(231, (long)(0UL), 0, 0, 0, 0, 0);
+      step("", 32, "returned ", r);
+    }
+    L33: ;
+    { long r = sc(35, (v_buf + (long)(0x500UL)), (long)(0UL), 0, 0, 0, 0);
+      step("", 33, "returned ", r);
+      if (r != (long)(0UL)) step("", 33, "EXPECT-FAIL wanted ", (long)(0UL));
+    }
+    goto L29;
+    L34: ;
     for (;;) {}
 }

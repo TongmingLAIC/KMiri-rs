@@ -1,0 +1,37 @@
+# `kmiri.toml`, but the device accesses memory through address translation (an
+# IOMMU): it reaches only what the kernel maps for it, at the device addresses
+# that the kernel chooses. Both directions work as without translation.
+page_table = true
+dma_translation = true
+total_mem_size = 0x400_0000
+
+[irq]
+tick_interval_basic_blocks = 20000
+inject_at_basic_blocks = []
+random_injection_rate = 0.0
+random_seed = 0
+trace = false
+
+# Asterinas' test scheme has no virtio console.
+[[virtio_console]]
+base_addr = 0x1000_1000
+irq = 1
+
+# The input arrives once the kernel has sent this.
+[[virtio_console.input]]
+after = "sent through the virtio console\n"
+bytes = "ping\n"
+
+# Every CPU has a TLB: the kernel must flush the mappings it changes.
+[tlb]
+
+# What the linker script collects into arrays, between a start and an end symbol.
+[[link_section]]
+name = ".ex_table"
+start = "__ex_table"
+end = "__ex_table_end"
+
+[[link_section]]
+name = ".init_array"
+start = "__sinit_array"
+end = "__einit_array"
