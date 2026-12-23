@@ -13,7 +13,7 @@ one function, each in a run of its own:
    with --hold, holds back until then) one interrupt at that point.
 3. OUT_DIR/results.tsv has one line per point: block, statement, source
    location, how often the injection fired, the outcome (`ok`, `ub`, `panic`,
-   `unsupported`, `blocked`, `dma`, `timeout`) and the first line of the report.
+   `unsupported`, `machine`, `timeout`) and the first line of the report.
 
 That covers every way a single interrupt can fall into the function on the
 path this program takes. It says nothing about other paths or about two
@@ -81,15 +81,11 @@ def outcome(rc, log_path):
     m = re.search(r"(?m)^error: (unsupported operation: .*)$", text)
     if m:
         return injected, "unsupported", m.group(1)
-    # A device's access to memory that the kernel did not hand to it, on a
-    # machine that translates device addresses.
-    m = re.search(r"(?m)^error: (device access blocked by address translation: .*)$", text)
+    # The kernel broke a rule of the machine: about page frames, cached
+    # translations, or the memory of devices.
+    m = re.search(r"(?m)^error: (machine rule violation \((?:frame|translation|dma)\): .*)$", text)
     if m:
-        return injected, "blocked", m.group(1)
-    # The kernel broke the rules of handing memory to devices.
-    m = re.search(r"(?m)^error: (DMA rule violation: .*)$", text)
-    if m:
-        return injected, "dma", m.group(1)
+        return injected, "machine", m.group(1)
     if rc is None:
         return injected, "timeout", ""
     if rc != 0:

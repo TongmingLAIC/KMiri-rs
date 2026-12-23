@@ -6,7 +6,8 @@
 //! tells the kernel where the devices are, so it has no reason to probe. The
 //! machine of this test has no devices.
 //!
-//! Expected: "reading" is printed, then KMiri reports the read.
+//! Expected: "reading" is printed, then KMiri reports the read as a violation of
+//! the machine's rules.
 #![no_std]
 #![deny(unsafe_code)]
 #![feature(format_args_nl)]

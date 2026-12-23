@@ -1,7 +1,8 @@
 //! A fallible atomic load of a word on an untyped frame that was never written
 //! reads uninitialized memory into a `u32`.
 //!
-//! Expected: Undefined Behavior (uninitialized memory) at the load.
+//! Expected: a violation of the machine's rules (uninitialized memory) at the
+//! load.
 #![no_std]
 #![deny(unsafe_code)]
 #![feature(format_args_nl)]

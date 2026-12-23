@@ -3,7 +3,8 @@
 # rt_sigreturn). It sends itself SIGUSR1, whose handler the kernel calls before
 # kill returns; it forks a child that sends it SIGUSR2 while it blocks in a
 # read, whose handler the kernel calls in the middle of that read and then
-# restarts the read; each handler checks its siginfo and returns, to the
+# restarts the read; each handler checks its three arguments (the signal, its
+# siginfo and its ucontext) and returns, to the
 # restorer. Then it forks a child that waits on a futex in a page they share
 # and wakes it, trying again after a nap until the wake reaches it.
 # init.c is the same program for a native run.
@@ -24,6 +25,18 @@ size = 8
 [[step]]
 write = "$buf+0x520"
 data = "z"
+[[step]]   # sigaltstack: no handler here runs on it, but their ucontext names it
+write = "$buf+0x540"
+value = "$buf+0x1000"
+size = 8
+[[step]]
+write = "$buf+0x550"
+value = "0x800"
+size = 8
+[[step]]
+nr = 131
+args = ["$buf+0x540", "0"]
+expect = "0"
 [[step]]   # struct sigaction for SIGUSR1: SA_SIGINFO | SA_RESTORER | SA_RESTART
 write = "$buf"
 value = "@on_usr1"
@@ -182,6 +195,25 @@ expect = "$pid"
 [[handler.step]]
 write = "$buf+0x100"
 data = "usr1"
+[[handler.step]]   # its first argument: the signal
+write = "$buf+0x110"
+value = "$arg"
+size = 8
+[[handler.step]]
+load = "$buf+0x110"
+size = 8
+name = "got10"
+expect = "10"
+[[handler.step]]   # its third argument, the ucontext: uc_stack.ss_sp
+load = "$arg.2+16"
+size = 8
+name = "ss_sp"
+expect = "$buf+0x1000"
+[[handler.step]]   # uc_stack.ss_size
+load = "$arg.2+32"
+size = 8
+name = "ss_size"
+expect = "0x800"
 [[handler.step]]   # the handler returns, to the restorer that the kernel pushed
 ret = "@restorer"
 [[handler]]
@@ -199,6 +231,25 @@ expect = "$child"
 [[handler.step]]
 write = "$buf+0x180"
 data = "usr2"
+[[handler.step]]   # its first argument: the signal
+write = "$buf+0x190"
+value = "$arg"
+size = 8
+[[handler.step]]
+load = "$buf+0x190"
+size = 8
+name = "got12"
+expect = "12"
+[[handler.step]]   # its third argument, the ucontext: uc_stack.ss_sp
+load = "$arg.2+16"
+size = 8
+name = "ss_sp"
+expect = "$buf+0x1000"
+[[handler.step]]   # uc_stack.ss_size
+load = "$arg.2+32"
+size = 8
+name = "ss_size"
+expect = "0x800"
 [[handler.step]]   # the handler returns, to the restorer that the kernel pushed
 ret = "@restorer"
 [[handler]]           # the restorer (sa_restorer): rt_sigreturn
