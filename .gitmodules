@@ -39,3 +39,6 @@
 	path = blueos/kernel
 	url = https://github.com/KMiri-rs/vivoblueos-kernel.git
 	branch = kmiri-mono
+[submodule "x-kernel"]
+	path = x-kernel
+	url = https://github.com/KMiri-rs/x-kernel.git
