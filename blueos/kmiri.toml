@@ -23,7 +23,7 @@ _end = 0x80bc3000
 # DRAM after the image is the pool of the kernel allocator: the buddy
 # allocator puts its page descriptors at `_end` and manages the pages up to the
 # end of DRAM. The kernel announces each block it hands out
-# (kernel/kernel/src/allocator/notify.rs).
+# (kernel/kernel/src/allocator/memory_hooks.rs).
 [[pool]]
 name = "Dram"
 base_addr = 0x80bc3000

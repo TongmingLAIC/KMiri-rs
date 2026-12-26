@@ -7,7 +7,7 @@ so that undefined behavior in kernel code is reported where it happens.
 - `kernel/`: submodule, the BlueOS kernel with the `kmiri` board
   ([KMiri-rs/vivoblueos-kernel](https://github.com/KMiri-rs/vivoblueos-kernel)).
   The kernel's own allocator runs unchanged; at its boundary the kernel tells
-  KMiri which blocks it hands out (`kernel/kernel/src/allocator/notify.rs`).
+  KMiri which blocks it hands out (`kernel/kernel/src/allocator/memory_hooks.rs`).
 - `kmiri.toml`: the KMiri machine: 2 CPUs, the RAM and the image's place in it
   as on `qemu_riscv64`, the heap as a `[[pool]]`, the link-section tables. The
   board has no device: its console, its timer and the interrupts between CPUs
