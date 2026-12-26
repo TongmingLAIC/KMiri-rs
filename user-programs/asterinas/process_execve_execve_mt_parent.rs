@@ -159,6 +159,8 @@ fn scan_stat(text: &[u8]) -> (isize, i32, i32) {
 /// The `read` that `fscanf` makes from the `FILE` at `fd`, and what the format
 /// made of it.
 fn read_stat(fd: usize, text: UPtr<u8>) -> (isize, i32, i32) {
+    // The text of the file before may still be here.
+    text.store(0);
     let count = syscall(READ, &[fd, text.0, STAT_CAP]);
     assert!(count >= 0);
     let mut buffer = [0u8; STAT_CAP];
@@ -367,7 +369,7 @@ fn clone_files(m: &mut User, l: Literals) {
     );
     assert!(pid >= 0);
 
-    let status = m.value(0i32);
+    let status = m.value(-1i32);
     assert_eq!(syscall(WAIT4, &[pid as usize, status.0, 0, 0]), pid);
     assert_eq!(status.load() & 0x7f, 0);
     assert_eq!((status.load() & 0xff00) >> 8, 0);

@@ -1,7 +1,9 @@
 //! The signal tests of Occlum's test suite: the signal mask (`sigprocmask`),
-//! a handler that raises its own signal again (`raise`), the handlers of a
-//! division by zero and of a load of `NULL`, `SIGCHLD`, a handler that runs on
-//! an alternate stack (`sigaltstack`), and the signals that are pending.
+//! a handler that raises its own signal again (`raise`), that handlers for
+//! `SIGFPE` and `SIGSEGV` can be registered and the old action restored (the two
+//! faults and the `fxsave` comparison are left out), `SIGCHLD`, a handler that
+//! runs on an alternate stack (`sigaltstack`), and the signals that are
+//! pending.
 //! From `process/signal/signal_test.c`.
 #![forbid(unsafe_code)]
 
@@ -158,7 +160,8 @@ fn handle_sigfpe(s: Signal) {
 }
 
 /// `test_handle_sigfpe`: the handler of a division by zero. The division that
-/// faults is an instruction, which this program cannot choose.
+/// faults is an instruction, which this program cannot choose; the comparison of
+/// the two `fxsave` areas around it is left out for the same reason.
 fn test_handle_sigfpe(m: &mut User) {
     // Set up a signal handler that handles divide-by-zero exception
     let new_action = m.room::<[usize; 4]>(1);
@@ -176,6 +179,7 @@ fn test_handle_sigfpe(m: &mut User) {
     );
     assert_eq!(old_action.load()[0], SIG_DFL);
 
+    // The C prints this after the fault; its `write` is kept.
     print(
         OUT,
         "Signal handler successfully jumped over the divide-by-zero instruction\n",
@@ -209,6 +213,7 @@ fn test_handle_sigsegv(m: &mut User) {
     );
     assert_eq!(old_action.load()[0], SIG_DFL);
 
+    // The C prints this after the fault; its `write` is kept.
     print(
         OUT,
         "Signal handler successfully jumped over a null-dereferencing instruction\n",

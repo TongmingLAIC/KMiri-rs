@@ -1,4 +1,4 @@
-# The program	the name of its process (-: it is the first process itself)	the directory it starts in, after the mounts of Asterinas' init script (-: none)	the programs that it execs, FILE=PROGRAM
+# The program	the name of its process (-: it is the first process itself)	the directory it starts in, after the mounts of Asterinas' init script (-: none)	the programs that it execs, by their paths in the root: FILE=PROGRAM
 asterinas/user	user	-	-
 asterinas/user_fork	user_fork	-	-
 asterinas/user_thread	user_thread	-	-
@@ -33,7 +33,7 @@ dragonos/mqueue_mount	mqueue_mount	-	-
 dragonos/position_read_semantics	position_read_semantics	-	-
 dragonos/proc_net_route	proc_net_route	-	-
 dragonos/proc_self_limits	proc_self_limits	-	-
-dragonos/proc_vm_size	proc_vm_size	-	-
+dragonos/proc_vm_size	proc_vm_size	-	bin/proc_vm_size_exec=proc_vm_size_exec
 dragonos/proc_write_admission	proc_write_admission	-	-
 dragonos/process_vm_writev_semantics	process_vm_writev_semantics	-	-
 dragonos/rcu_torture	rcu_torture	-	-

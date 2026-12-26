@@ -1,7 +1,8 @@
-//! DragonOS, `inotify_dir_watch.cc`: a watch on a directory delivers the
-//! content events of its children -- `IN_CREATE`, `IN_OPEN`, `IN_MODIFY`,
-//! `IN_CLOSE_WRITE`, `IN_ACCESS` and `IN_CLOSE_NOWRITE` -- with the child's
-//! name; a watch on a file itself delivers its `IN_MODIFY`.
+//! DragonOS, `inotify_dir_watch.cc`: a watch on a directory delivers
+//! `IN_CREATE` and the content events `IN_MODIFY` and `IN_CLOSE_WRITE` of its
+//! children, with the child's name (it also asks for `IN_OPEN`, `IN_ACCESS` and
+//! `IN_CLOSE_NOWRITE`, which are printed and not checked); a watch on a file
+//! itself delivers its `IN_MODIFY`.
 //! From `inotify_dir_watch.cc`.
 #![forbid(unsafe_code)]
 

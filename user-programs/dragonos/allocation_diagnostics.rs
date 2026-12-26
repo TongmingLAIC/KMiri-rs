@@ -2,8 +2,11 @@
 //! is a complete and stable snapshot. It is read in chunks of 7 bytes, then
 //! rewound and read in chunks of 256; the two reports are equal, and every
 //! order appears for both zones and in the requests, with the pages that the
-//! zone lines count equal to the `free_pages` lines. From
-//! `allocation_diagnostics.cc`.
+//! zone lines count equal to the `free_pages` lines. A kernel that is built
+//! with `mm_selftest` also has `/sys/kernel/debug/mm/allocation_selftest`: its
+//! report says that every check passed, two reads of it are equal, and the
+//! statistics still hold afterwards; without the file that test is skipped.
+//! From `allocation_diagnostics.cc`.
 #![forbid(unsafe_code)]
 
 use kmiri_user::*;
@@ -14,13 +17,20 @@ const READ: usize = 0;
 const CLOSE: usize = 3;
 const LSEEK: usize = 8;
 const OPENAT: usize = 257;
+const NEWFSTATAT: usize = 262;
 
 const AT_FDCWD: isize = -100;
 const O_RDONLY: usize = 0;
 const SEEK_SET: usize = 0;
+const ENOENT: isize = 2;
+/// `struct stat` of the x86-64 ABI: 144 bytes.
+const STAT_SIZE: usize = 144;
 
 /// `kStatsPath`.
 const STATS_PATH: &str = "/sys/kernel/debug/mm/allocation_stats";
+
+/// `kSelftestPath`.
+const SELFTEST_PATH: &str = "/sys/kernel/debug/mm/allocation_selftest";
 
 /// `kOrders`: the orders of the buddy allocator that the report names.
 const ORDERS: usize = 19;
@@ -246,6 +256,18 @@ fn read_fd(fd: usize, chunk: usize, m: &mut User) -> Text {
     report
 }
 
+/// `ReadPath`: the whole file at `path`.
+fn read_path(m: &mut User, path: &str) -> Text {
+    let at = m.str(path);
+    let fd = syscall(OPENAT, &[AT_FDCWD as usize, at, O_RDONLY, 0]);
+    assert!(fd >= 0, "open {path} failed: {}", -fd);
+    let fd = fd as usize;
+    let report = read_fd(fd, 256, m);
+    let rc = syscall(CLOSE, &[fd]);
+    assert_eq!(rc, 0, "close failed: {}", -rc);
+    report
+}
+
 /// `CheckStats`.
 fn check_stats(report: &Text) {
     assert!(report.find(b"version=1\n"), "no version=1 in {report:?}");
@@ -346,8 +368,35 @@ fn snapshot_is_complete_and_stable_across_partial_reads(m: &mut User) {
     check_stats(&report);
 }
 
+/// `AllocationDiagnostics.PrivateArenaValidatesFailureClassesAndCountConservation`.
+fn private_arena_validates_failure_classes_and_count_conservation(m: &mut User) {
+    let path = m.str(SELFTEST_PATH);
+    let info = m.room::<u8>(STAT_SIZE);
+    let rc = syscall(NEWFSTATAT, &[AT_FDCWD as usize, path, info.0, 0]);
+    if rc == -ENOENT {
+        // `GTEST_SKIP`: the kernel is built without `mm_selftest`.
+        return;
+    }
+    assert_eq!(rc, 0, "stat({SELFTEST_PATH}) failed: {}", -rc);
+
+    let first = read_path(m, SELFTEST_PATH);
+    for line in [
+        &b"status=ok\n"[..],
+        b"fragmentation_and_capacity_diagnostics=ok\n",
+        b"zone_reserve_and_address_diagnostics=ok\n",
+        b"metadata_count_conservation=ok\n",
+        b"reserve_scope_irq_fork=ok\n",
+        b"summary_fail=0\n",
+    ] {
+        assert!(first.find(line), "a line is missing in {first:?}");
+    }
+    assert_eq!(first, read_path(m, SELFTEST_PATH));
+    check_stats(&read_path(m, STATS_PATH));
+}
+
 pub fn main() {
     let mut m = User::new(0x8000);
     snapshot_is_complete_and_stable_across_partial_reads(&mut m);
+    private_arena_validates_failure_classes_and_count_conservation(&mut m);
     exit_group(0)
 }

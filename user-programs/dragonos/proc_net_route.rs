@@ -24,7 +24,6 @@ const UNSHARE: usize = 272;
 
 // Errors.
 const EACCES: isize = 13;
-const EINVAL: isize = 22;
 const EPROTO: isize = 71;
 
 // Flags of `open`, `lseek` and `unshare`.
@@ -70,8 +69,6 @@ const NLMSG_TYPE: usize = 4;
 const NLMSG_FLAGS: usize = 6;
 const NLMSG_SEQ: usize = 8;
 const NLMSG_PID: usize = 12;
-// `struct nlmsgerr`: the `error`, then the header that it is about; 20 bytes.
-const NLMSGERR_SIZE: usize = 20;
 // `struct ifinfomsg`: 16 bytes.
 const IFINFOMSG_SIZE: usize = 16;
 const IFI_FAMILY: usize = 0;
@@ -110,7 +107,9 @@ const EXPECTED: usize = RECORD * (ROUTES + 1);
 const READ_BUFFER: usize = 4096;
 /// `char buffer[4096]` of `RecvAck`.
 const ACK_BUFFER: usize = 4096;
-/// `char storage[128]` of `RenameLink`, and of `SendRouteRequest`.
+/// `char storage[128]` of `RenameLink`; enough for the requests that the C
+/// builds in the `char buf[512]` of `SendRouteRequest` and
+/// `SendIpv6RouteRequest`.
 const LINK_STORAGE: usize = 128;
 /// `constexpr off_t offset = 4105`.
 const OFFSET: usize = 4105;
@@ -349,25 +348,36 @@ impl RouteSocket {
         self.recv_ack(seq)
     }
 
-    /// `RecvAck`: one `recv`, which must carry the `NLMSG_ERROR` of `seq`.
+    /// `RecvAck`: `recv` until a datagram holds the `NLMSG_ERROR` of `seq`;
+    /// other messages are passed over.
     fn recv_ack(&mut self, seq: u32) -> isize {
-        let count = syscall(
-            RECVFROM,
-            &[self.fd as usize, self.reply.0, ACK_BUFFER, 0, 0, 0],
-        );
-        if count < 0 {
-            return count;
+        loop {
+            let count = syscall(
+                RECVFROM,
+                &[self.fd as usize, self.reply.0, ACK_BUFFER, 0, 0, 0],
+            );
+            if count < 0 {
+                return count;
+            }
+            let mut at = 0;
+            let mut left = count as usize;
+            // `NLMSG_OK` and `NLMSG_NEXT`.
+            while left >= NLMSGHDR_SIZE {
+                let message = self.reply.at(at);
+                let len = message.field::<u32>(NLMSG_LEN).load() as usize;
+                if len < NLMSGHDR_SIZE || len > left {
+                    break;
+                }
+                if message.field::<u32>(NLMSG_SEQ).load() == seq
+                    && message.field::<u16>(NLMSG_TYPE).load() == NLMSG_ERROR
+                {
+                    return message.field::<i32>(NLMSGHDR_SIZE).load() as isize;
+                }
+                let step = len.next_multiple_of(4);
+                at += step;
+                left = left.saturating_sub(step);
+            }
         }
-        if (count as usize) < NLMSGHDR_SIZE + NLMSGERR_SIZE {
-            return -EINVAL;
-        }
-        if self.reply.field::<u16>(NLMSG_TYPE).load() != NLMSG_ERROR {
-            return -EINVAL;
-        }
-        if self.reply.field::<u32>(NLMSG_SEQ).load() != seq {
-            return -EINVAL;
-        }
-        self.reply.field::<i32>(NLMSGHDR_SIZE).load() as isize
     }
 
     /// The `nlmsghdr` and the `ifinfomsg` of a `RTM_SETLINK`.

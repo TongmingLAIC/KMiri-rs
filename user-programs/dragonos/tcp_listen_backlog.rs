@@ -1,8 +1,8 @@
 //! DragonOS, `tcp_listen_backlog.cc`: a listening TCP socket admits the
 //! backlog that `listen` was given. `backlog + 1` connections that are made
 //! before the first `accept` are all accepted, and the next `accept4` fails
-//! with `EAGAIN`; a large backlog on a socket that no connection reaches costs
-//! no state per slot.
+//! with `EAGAIN`; and `listen` with a backlog of 4096, repeated eight times
+//! on each of eight sockets that no connection reaches, succeeds.
 //! From `tcp_listen_backlog.cc`.
 #![forbid(unsafe_code)]
 

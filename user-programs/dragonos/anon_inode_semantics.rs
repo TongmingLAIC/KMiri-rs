@@ -83,7 +83,7 @@ const BPF_PROG_TYPE_CGROUP_DEVICE: u32 = 15;
 
 /// `struct bpf_insn`: `code` at 0, the registers at 1, `off` at 2, `imm` at 4.
 const BPF_INSN_SIZE: usize = 8;
-const BPF_MOV_K: u8 = 0xb7;
+const BPF_MOV_K: u8 = 0xb4;
 const BPF_EXIT: u8 = 0x95;
 
 /// `struct perf_event_attr`: 144 bytes, with `type` at 0, `size` at 4,

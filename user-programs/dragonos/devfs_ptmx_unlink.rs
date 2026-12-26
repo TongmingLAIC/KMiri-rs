@@ -39,7 +39,7 @@ const STAT_SIZE: usize = 144;
 const ST_MODE: usize = 24;
 const ST_RDEV: usize = 40;
 
-/// The three paths of the test.
+/// The paths of the test.
 const DEV_PTMX: &str = "/dev/ptmx";
 const DEV_PTS_PTMX: &str = "/dev/pts/ptmx";
 const SCRATCH_LINK: &str = "/dev/dunitest_devfs_unlink_link";

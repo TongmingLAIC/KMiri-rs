@@ -210,7 +210,7 @@ fn kill_child(m: &mut User, sid: isize) {
         exit_group(0);
     }
 
-    let status = m.value(0i32);
+    let status = m.value(-1i32);
     assert!(syscall(WAIT4, &[usize::MAX, status.0, 0, 0]) > 0);
     assert_eq!(status.load() & 0xff7f, 0);
 }
@@ -297,7 +297,7 @@ pub fn main() {
     assert!(leader >= 0);
 
     // The parent wants the session leader to have exited with 0.
-    let status = m.value(0i32);
+    let status = m.value(-1i32);
     assert!(syscall(WAIT4, &[usize::MAX, status.0, 0, 0]) > 0);
     assert_eq!(status.load() & 0xff7f, 0);
     exit_group(0)

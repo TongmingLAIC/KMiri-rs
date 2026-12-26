@@ -3,8 +3,8 @@
 //! it was opened on. `.` and repeated `.` stay on it, and `..` goes to the
 //! parent of the directory; a `tmpfs` that is mounted over the directory
 //! afterwards hides what is on the directory, but not what the link reaches.
-//! The first child of the link follows the mounts that are stacked on the
-//! directory, a relative symlink keeps the cursor of the link, an absolute one
+//! The first child of the link follows the mounts that are stacked on that
+//! child, a relative symlink keeps the cursor of the link, an absolute one
 //! selects the root of the process, and the `RESOLVE_*` flags of `openat2` still
 //! refuse the magic jump.
 //! From `magic_link_mount_anchor.cc`.
@@ -67,7 +67,8 @@ const PROC_SELF_FD: &[u8] = b"/proc/self/fd/";
 /// `/proc`.
 const PROC: &[u8] = b"/proc";
 
-/// The longest of `mounts_`, `files_`, `directories_` and `extra_fds_`.
+/// Room for each of `mounts_`, `files_`, `directories_` and `extra_fds_`: at
+/// most 3 are used.
 const LIST_MAX: usize = 4;
 
 /// `std::to_string(n)`: `n` in decimal, at the start of `out`; returns how many
@@ -84,7 +85,9 @@ fn decimal(out: &mut [u8], n: usize) -> usize {
             break;
         }
     }
-    out[..len].copy_from_slice(&digits[..len]);
+    for i in 0..len {
+        out[i] = digits[len - 1 - i];
+    }
     len
 }
 

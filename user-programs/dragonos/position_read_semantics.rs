@@ -219,6 +219,13 @@ fn chunk_boundaries_preserve_data_and_open_file_position(
     chunk: UPtr<u8>,
 ) {
     for length in [2049, 4097, 65536, CHUNK_MAX] {
+        // The C makes a new zeroed vector for every read.
+        let mut cleared = 0;
+        while cleared < length {
+            let n = (length - cleared).min(PAGE);
+            chunk.at(cleared).put(&[0; PAGE][..n]);
+            cleared += n;
+        }
         assert_eq!(read_at(m, op, f.fd, chunk, length, 29), length as isize);
         check_pattern(chunk, length, 29);
         assert_eq!(syscall(LSEEK, &[f.fd, 0, SEEK_CUR]), 13);
@@ -233,10 +240,12 @@ fn empty_request_does_not_touch_destination(m: &mut User, f: &Fixture, op: Opera
 
 /// `PositionRead.ReadModePrecedesMappedDestinationFault`.
 fn read_mode_precedes_mapped_destination_fault(m: &mut User, f: &Fixture, op: Operation) {
-    let path = m.str("/proc/self/fd/3");
+    let path = m.room::<u8>(64);
+    let n = put_text(path, format_args!("/proc/self/fd/{}", f.fd));
+    path.at(n).store(0);
     let write_only = ok(syscall(
         OPENAT,
-        &[AT_FDCWD as usize, path, O_WRONLY | O_CLOEXEC, 0],
+        &[AT_FDCWD as usize, path.0, O_WRONLY | O_CLOEXEC, 0],
     ));
     assert_eq!(read_at(m, op, write_only, f.mapping.at(PAGE), 1, 0), -EBADF);
     syscall(CLOSE, &[write_only]);
@@ -409,7 +418,7 @@ pub fn main() {
 
     // The file of every fixture has the same bytes, so `SetUp`'s vector is
     // filled once; the largest destination of the chunk-boundary test is
-    // shared by its three instances.
+    // shared by its three instances and cleared before each read.
     let source = fill_source(&mut m);
     let chunk = m.room::<u8>(CHUNK_MAX);
     let path = m.str("/tmp/position-read-AAAAAA");

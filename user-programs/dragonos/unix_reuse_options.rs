@@ -1,8 +1,8 @@
 //! DragonOS, `unix_reuse_options.cc`: `SO_REUSEADDR` is a per-socket boolean
 //! that a `dup` shares, `SO_REUSEPORT` is refused on a Unix socket, a
 //! `getsockopt` copies only the bytes that the caller asks for, and a listener
-//! that sets `SO_REUSEADDR` neither gives its address to another socket nor to
-//! the socket that `accept` returns.
+//! that sets `SO_REUSEADDR` does not share its path with another socket, and the
+//! socket that `accept` returns does not inherit the option.
 //! From `unix_reuse_options.cc`.
 #![forbid(unsafe_code)]
 

@@ -1,12 +1,12 @@
 //! DragonOS, `proc_write_admission.cc`: a `/proc` file that has no write method
 //! refuses a write with `EIO` before it looks at the payload, and the checks of
-//! the arguments come first: a bad buffer or a vector descriptor that cannot be
-//! read is `EFAULT`, a vector count over 1024 is `EINVAL`, an unknown `RWF` flag
-//! is `EOPNOTSUPP`, and a positional write to the unseekable file is `ESPIPE`;
-//! an empty vector completes with 0 without calling the write method, a
-//! read-only descriptor is `EBADF`, `/proc/self/stat` answers `EINVAL`, and
-//! `/proc/self/oom_score_adj` keeps the payload and position contract of its
-//! legacy write callback.
+//! the arguments come first: a buffer address outside the user range, or a
+//! vector descriptor that cannot be read, is `EFAULT`, a vector count over 1024
+//! is `EINVAL`, an unknown `RWF` flag is `EOPNOTSUPP`, and a positional write
+//! is `ESPIPE`; an empty vector completes with 0 without calling the write
+//! method, a read-only descriptor is `EBADF`, `/proc/self/stat` answers
+//! `EINVAL`, and `/proc/self/oom_score_adj` keeps the payload and position
+//! contract of its legacy write callback.
 //! From `proc_write_admission.cc`.
 #![forbid(unsafe_code)]
 
