@@ -347,6 +347,7 @@ fn setup(m: &mut User, b: Bufs) -> Option<Env> {
     assert_eq!(ensure_dir(b, root.ptr()), 0);
     if syscall(UNSHARE, &[CLONE_NEWNS]) != 0 {
         teardown(m, &Env { root });
+        skip("there is no new mount namespace");
         return None;
     }
     let slash = m.str("/");

@@ -394,6 +394,12 @@ pub fn print(buffer: UPtr<u8>, text: impl fmt::Display) {
     syscall(1, &[1, buffer.0, len]);
 }
 
+/// The test, or a part of it, does not run, for this reason (`GTEST_SKIP`).
+/// `run.sh` reports it.
+pub fn skip(why: &str) {
+    backend::skip(why);
+}
+
 /// `exit`: the calling thread ends.
 pub fn exit(code: usize) -> ! {
     syscall(60, &[code]);

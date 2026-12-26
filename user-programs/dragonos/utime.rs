@@ -361,6 +361,8 @@ fn tmpfs_accepts_negative_seconds(m: &mut User) {
         assert_eq!(st.field::<i64>(ST_ATIME_NSEC).load(), 0);
         assert_eq!(st.field::<i64>(ST_MTIME).load(), times[1]);
         assert_eq!(st.field::<i64>(ST_MTIME_NSEC).load(), 0);
+    } else {
+        skip("there is no writable tmpfs test directory");
     }
     teardown(&f);
 }

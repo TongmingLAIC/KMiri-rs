@@ -167,6 +167,7 @@ fn setoptions_test(
 ) -> Option<Tracee> {
     // `SKIP_TEST_IF(read_yama_scope() == YAMA_SCOPE_NO_ATTACH)`.
     if read_yama_scope(m) == YAMA_SCOPE_NO_ATTACH {
+        skip("Yama ptrace_scope forbids attaching");
         return None;
     }
 
@@ -252,6 +253,7 @@ fn tracee_exit(_: &mut User) {
 fn ptrace_exit_kill(m: &mut User) {
     // `SKIP_TEST_IF(read_yama_scope() == YAMA_SCOPE_NO_ATTACH)`.
     if read_yama_scope(m) == YAMA_SCOPE_NO_ATTACH {
+        skip("Yama ptrace_scope forbids attaching");
         return;
     }
 
@@ -347,6 +349,7 @@ fn ptrace_exit_kill(m: &mut User) {
 fn ptrace_setoptions_validation(m: &mut User) {
     // `SKIP_TEST_IF(read_yama_scope() == YAMA_SCOPE_NO_ATTACH)`.
     if read_yama_scope(m) == YAMA_SCOPE_NO_ATTACH {
+        skip("Yama ptrace_scope forbids attaching");
         return;
     }
 

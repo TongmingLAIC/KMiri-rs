@@ -597,5 +597,7 @@ pub fn main() {
     // UnmappedFaultReportsMaperrAndAddress
     expect_success(run_child(&mut m, fault, UNMAPPED));
 
+    // RawRtSigactionUsesRiscvLayout
+    skip("the layout of rt_sigaction on 64-bit RISC-V, only there");
     exit_group(0)
 }

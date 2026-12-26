@@ -1,0 +1,6 @@
+# A network card, which the test looks for as eth0 and so on. It has no peer: the
+# frames that the kernel sends are dropped, and none arrive.
+[[virtio_net]]
+base_addr = 0x1000_2000
+irq = 2
+peer = "none"

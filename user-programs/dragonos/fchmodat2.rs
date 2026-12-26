@@ -331,6 +331,7 @@ fn readonly_mount_rejects_path_and_empty_path(m: &mut User) {
     if syscall(UNSHARE, &[CLONE_NEWNS]) != 0 {
         // `GTEST_SKIP`; `TearDown` still runs.
         tear_down(&f);
+        skip("there is no new mount namespace");
         return;
     }
     let root = m.str("/");

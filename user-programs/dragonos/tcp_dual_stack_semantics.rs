@@ -755,6 +755,7 @@ fn distinct_assigned_ipv4_addresses_share_port_but_wildcard_conflicts(m: &mut Us
     assert!(count >= 0, "getifaddrs() failed");
     if count != 2 {
         // `GTEST_SKIP() << "Requires two assigned IPv4 addresses";`
+        skip("there are not two assigned IPv4 addresses");
         return;
     }
     let addresses = [v4_addr(m, 0, false), v4_addr(m, 0, false)];

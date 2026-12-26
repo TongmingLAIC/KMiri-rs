@@ -375,6 +375,7 @@ fn private_arena_validates_failure_classes_and_count_conservation(m: &mut User) 
     let rc = syscall(NEWFSTATAT, &[AT_FDCWD as usize, path, info.0, 0]);
     if rc == -ENOENT {
         // `GTEST_SKIP`: the kernel is built without `mm_selftest`.
+        skip("the kernel is not built with mm_selftest");
         return;
     }
     assert_eq!(rc, 0, "stat({SELFTEST_PATH}) failed: {}", -rc);

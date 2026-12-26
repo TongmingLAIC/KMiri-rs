@@ -135,6 +135,7 @@ fn check_hwrng_availability(m: &mut User) {
                 m,
                 format_args!("hwrng tests skipped: {HWRNG_DEVICE} ({})\n", strerror(fd)),
             );
+            skip("no random number generator behind /dev/hwrng");
             exit_group(EXIT_SUCCESS);
         }
         stderr_text(
@@ -162,6 +163,7 @@ fn check_hwrng_availability(m: &mut User) {
                 ),
             );
             assert_eq!(syscall(CLOSE, &[fd]), 0);
+            skip("no random number generator behind /dev/hwrng");
             exit_group(EXIT_SUCCESS);
         }
         stderr_text(

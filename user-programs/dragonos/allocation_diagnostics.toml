@@ -1,0 +1,3 @@
+# The kernel has the file /sys/kernel/debug/mm/allocation_selftest, which the
+# second test reads, only with this feature.
+feature = "mm_selftest"

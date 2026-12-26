@@ -460,6 +460,7 @@ fn add_membership_promisc(m: &mut User) {
     let (ifindex, fd) = setup_mcast_env(m);
     if ifindex == -1 {
         // `GTEST_SKIP`: no usable NIC found.
+        skip("there is no usable NIC");
         return;
     }
     assert_ne!(
@@ -490,6 +491,7 @@ fn add_membership_promisc(m: &mut User) {
 fn drop_membership_promisc(m: &mut User) {
     let (ifindex, fd) = setup_mcast_env(m);
     if ifindex == -1 {
+        skip("there is no usable NIC");
         return;
     }
     assert_ne!(
@@ -535,6 +537,7 @@ fn drop_membership_promisc(m: &mut User) {
 fn add_drop_membership_allmulti(m: &mut User) {
     let (ifindex, fd) = setup_mcast_env(m);
     if ifindex == -1 {
+        skip("there is no usable NIC");
         return;
     }
     assert_ne!(
@@ -580,6 +583,7 @@ fn add_drop_membership_allmulti(m: &mut User) {
 fn unknown_mr_type_matches_linux_noop(m: &mut User) {
     let (ifindex, fd) = setup_mcast_env(m);
     if ifindex == -1 {
+        skip("there is no usable NIC");
         return;
     }
     assert_ne!(
@@ -625,6 +629,7 @@ fn unknown_mr_type_matches_linux_noop(m: &mut User) {
 fn unknown_ifindex_returns_enodev(m: &mut User) {
     let (ifindex, fd) = setup_mcast_env(m);
     if ifindex == -1 {
+        skip("there is no usable NIC");
         return;
     }
     assert_ne!(
@@ -651,6 +656,7 @@ fn unknown_ifindex_returns_enodev(m: &mut User) {
 fn add_drop_membership_multicast(m: &mut User) {
     let (ifindex, fd) = setup_mcast_env(m);
     if ifindex == -1 {
+        skip("there is no usable NIC");
         return;
     }
     assert_ne!(
@@ -700,6 +706,7 @@ fn add_drop_membership_multicast(m: &mut User) {
 fn membership_payload_validation_matches_linux(m: &mut User) {
     let (ifindex, fd) = setup_mcast_env(m);
     if ifindex == -1 {
+        skip("there is no usable NIC");
         return;
     }
     assert_ne!(
@@ -790,6 +797,7 @@ fn membership_payload_validation_matches_linux(m: &mut User) {
 fn address_membership_requires_device_address_length(m: &mut User) {
     let (ifindex, fd) = setup_mcast_env(m);
     if ifindex == -1 {
+        skip("there is no usable NIC");
         return;
     }
     assert_ne!(
@@ -862,6 +870,7 @@ fn address_membership_requires_device_address_length(m: &mut User) {
 fn drop_missing_membership_is_idempotent(m: &mut User) {
     let (ifindex, fd) = setup_mcast_env(m);
     if ifindex == -1 {
+        skip("there is no usable NIC");
         return;
     }
     assert_ne!(
@@ -892,6 +901,7 @@ fn drop_missing_membership_is_idempotent(m: &mut User) {
 fn duplicate_membership_and_close_use_one_device_reference(m: &mut User, nl: &Netlink) {
     let (ifindex, fd) = setup_mcast_env(m);
     if ifindex == -1 {
+        skip("there is no usable NIC");
         return;
     }
     assert_ne!(
@@ -973,6 +983,7 @@ fn membership_counts_do_not_change_configured_flags(m: &mut User, nl: &Netlink) 
     let ifname = discover_ifname(m);
     let (ifindex, fd) = setup_mcast_env(m);
     if ifindex == -1 {
+        skip("there is no usable NIC");
         return;
     }
     assert_ne!(
@@ -1042,6 +1053,7 @@ fn membership_counts_do_not_change_configured_flags(m: &mut User, nl: &Netlink) 
 fn fanout_close_releases_promisc_membership(m: &mut User, nl: &Netlink) {
     let (ifindex, fd) = setup_mcast_env(m);
     if ifindex == -1 {
+        skip("there is no usable NIC");
         return;
     }
     assert_ne!(
@@ -1102,6 +1114,7 @@ fn fanout_close_releases_promisc_membership(m: &mut User, nl: &Netlink) {
 fn administrative_receive_modes_survive_membership_drop(m: &mut User, nl: &Netlink) {
     let (ifindex, fd) = setup_mcast_env(m);
     if ifindex == -1 {
+        skip("there is no usable NIC");
         return;
     }
     assert_ne!(
@@ -1218,6 +1231,7 @@ fn administrative_receive_modes_survive_membership_drop(m: &mut User, nl: &Netli
 fn membership_changes_notify_link_subscribers(m: &mut User, nl: &Netlink) {
     let (ifindex, fd) = setup_mcast_env(m);
     if ifindex == -1 {
+        skip("there is no usable NIC");
         return;
     }
     assert_ne!(
@@ -1284,6 +1298,7 @@ fn membership_changes_notify_link_subscribers(m: &mut User, nl: &Netlink) {
 fn set_link_rejects_allmulti_count_attribute(m: &mut User, nl: &Netlink) {
     let (ifindex, fd) = setup_mcast_env(m);
     if ifindex == -1 {
+        skip("there is no usable NIC");
         return;
     }
     assert_ne!(
@@ -1304,6 +1319,10 @@ fn set_link_rejects_allmulti_count_attribute(m: &mut User, nl: &Netlink) {
 }
 
 pub fn main() {
+    // In an installed DragonOS a script has done this before the test starts.
+    if cfg!(miri) {
+        init::dragonos_network();
+    }
     let mut m = User::new(0x8000);
     let nl = Netlink::new(&mut m);
     add_membership_promisc(&mut m);

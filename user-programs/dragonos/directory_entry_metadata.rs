@@ -231,6 +231,7 @@ impl Fixture {
     fn new(m: &mut User, path: &str) -> Option<Self> {
         let result = syscall(UNSHARE, &[CLONE_NEWNS]);
         if result == -EPERM {
+            skip("there is no CAP_SYS_ADMIN for a mount namespace");
             return None;
         }
         assert_eq!(result, 0, "unshare failed: errno={}", -result);

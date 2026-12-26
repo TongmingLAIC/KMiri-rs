@@ -1,4 +1,5 @@
 # Programs that KMiri does not run to their end, since it reports undefined behavior (never a data race) in the kernel of the submodule, for which there is an upstream report: the program	the first line of the kernel in the error	the report
+dragonos/af_packet_mcast	src/syscall/user_access.rs:678	DragonOS-Community/DragonOS#2949
 dragonos/bpf_prog_load	src/bpf/mod.rs:24	DragonOS-Community/DragonOS#2951
 dragonos/bpf_syscall_abi	src/bpf/query.rs:76	DragonOS-Community/DragonOS#2951
 dragonos/directory_read_admission	src/syscall/user_access.rs:678	DragonOS-Community/DragonOS#2949

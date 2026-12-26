@@ -331,3 +331,5 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
     raw(231, [101, 0, 0, 0, 0, 0]);
     loop {}
 }
+
+pub fn skip(_: &str) {}
