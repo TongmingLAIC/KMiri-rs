@@ -86,7 +86,10 @@ The interrupt is the timer's by default, and `--source` names another: a
 device's line by its number, or `ipi`. With `--hold`, the machine's own
 interrupts of that source are held back until the point instead; a line and
 `ipi` need it, as an interrupt that no device raised and an IPI that no CPU
-sent cannot arrive. See the head of the script for all options.
+sent cannot arrive. With `--fork`, one run forks at each point (`[snapshot]` in
+the KMiri config), so what comes before the point runs once: the outcomes
+are the same, and it takes a fraction of the time when most of a run is the boot.
+See the head of the script for all options.
 
 The sweep covers every way a single interrupt can fall into the function on
 the path the program takes. It says nothing about other paths or about two
