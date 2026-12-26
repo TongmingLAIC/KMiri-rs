@@ -30,6 +30,16 @@ A line no rule covers and a file no `[[plain]]` entry covers are
 `unclassified`: the run then exits with status 1, so no change slips into the
 table without a decision. So it does if a rule or an entry matches nothing.
 
+Only files that a pattern of the groups arch and entry matches may speak to KMiri.
+Any other `.rs` file, changed by the fork or not, that names one of its
+instructions (`miri_asm`, `kern_miri_*`) or the architecture module
+(`arch::kmiri`, `arch::miri`, also in a `use` tree, and for a port in crates of
+its own the crates, `crates` in the config) is an error too, in code as in a
+comment.
+Not seen: the module under another name (`use crate::arch as a; a::kmiri`,
+`self::kmiri`, `#[path]`). Its selection in the kernel's `arch/mod.rs` is of that
+kind; it stands under a marker and so in the table, as a switch.
+
 The base: `base` in the config (a commit of the upstream repository). With
 --fetch the script fetches `upstream` (repository and branch) into the
 submodule and uses the merge base with it instead, the right base after the
@@ -106,6 +116,47 @@ def added_lines(repo, base, path):
     return out
 
 
+# What names KMiri's instructions or its architecture module; `ARCH_TREE` is the
+# start of a `use` tree that may name the module further in.
+SPEAKS = r"\bkern_miri_|\bmiri_asm\b|\barch\s*::\s*k?miri\b"
+ARCH_TREE = re.compile(r"\barch\s*::\s*\{")
+
+
+def spoken(text, crates=()):
+    """The offsets in the source `text` where it names them."""
+    at = {m.start() for m in re.finditer(SPEAKS, text)}
+    if crates:
+        name = rf"(?<![\w:])(?:::\s*)?(?:{'|'.join(crates)})\b"
+        at |= {m.start() for m in re.finditer(name + r"\s*::", text)}
+        for u in re.finditer(r"\b(?:use|extern\s+crate)\s[^;]*", text):
+            at |= {u.start() + m.start() for m in re.finditer(name, u[0])}
+    for m in ARCH_TREE.finditer(text):
+        end, depth = m.end(), 1
+        while end < len(text) and depth and text[end] != ";":
+            depth += {"{": 1, "}": -1}.get(text[end], 0)
+            end += 1
+        at |= {m.end() + n.start() for n in re.finditer(r"\bk?miri\b", text[m.end():end])}
+    return sorted(at)
+
+
+def speaks(repo, groups, crates=()):
+    """(path, line number, text) of every line outside the port layer that names them."""
+    words = [a for w in ("miri", *crates) for a in ("-e", w)]
+    r = subprocess.run(["git", "-C", str(repo), "grep", "--no-color", "-lz", *words, "HEAD", "--", "*.rs"], capture_output=True)
+    if r.returncode > 1:
+        sys.exit(f"git grep in {repo}: {r.stderr.decode(errors='replace').strip()}")
+    out = []
+    for name in r.stdout.decode("utf-8", errors="replace").split("\0")[:-1]:
+        head, path = name.split(":", 1)
+        assert head == "HEAD", name
+        if any(g in ("arch", "entry") and glob_match(path, pats) for pats, g in groups):
+            continue
+        text = git(repo, "show", name)
+        lines = text.split("\n")
+        out += [(path, ln, lines[ln - 1].strip()) for ln in sorted({text.count("\n", 0, i) + 1 for i in spoken(text, crates)})]
+    return out
+
+
 def classify(rules, name, path, context):
     for r in rules:
         if r.get("kernel", name) != name or not glob_match(path, r["path"]):
@@ -161,7 +212,8 @@ def audit(name, k, rules, plain, fetch):
             p = next((p for p in plain if p["kernel"] == name and glob_match(path, p["path"])), None) if f["uncond"] else None
             if p:
                 p["used"], f["why"] = True, p["why"]
-    return {"name": name, "head": head, "base": base, "files": files, "sites": sites}
+    return {"name": name, "head": head, "base": base, "files": files, "sites": sites,
+            "speaks": speaks(repo, groups, k.get("crates", ()))}
 
 
 def table(results):
@@ -197,6 +249,8 @@ def details(r):
     for s in r["sites"]:
         t = s["text"].replace("|", "\\|")[:90]
         out.append(f"| {s['path']}:{s['line']} | {GROUP_ZH[s['group']]} | {CLASS_ZH[s['class']]} | `{t}` | {s['rule']} {s['why']} |")
+    out.append(f"\n### 移植层以外点名 KMiri 的指令或架构模块：{len(r['speaks'])} 处\n")
+    out += [f"- {path}:{ln} `{text}`" for path, ln, text in r["speaks"]]
     unc = [f for f in r["files"] if f["group"] == "code" and f["uncond"]]
     if unc:
         out.append("\n### arch 外无条件代码改动（不带标记，原生构建也变）\n")
@@ -238,10 +292,12 @@ def main():
             for r in results for f in r["files"] if f["uncond"] and not f["why"]]
     bad += [f"matches nothing: {r['kernel']} {r.get('id', 'plain')} {r['path']}"
             for r in rules + plain if r["kernel"] in names and "used" not in r]
+    spoke = [f"{r['name']} {path}:{ln}  {text}" for r in results for path, ln, text in r["speaks"]]
     if bad:
         print(f"\n{len(bad)} change(s) to decide in {a.config}:", *bad, sep="\n  ", file=sys.stderr)
-        return 1
-    return 0
+    if spoke:
+        print(f"\n{len(spoke)} line(s) outside the port layer that name KMiri:", *spoke, sep="\n  ", file=sys.stderr)
+    return 1 if bad or spoke else 0
 
 
 if __name__ == "__main__":

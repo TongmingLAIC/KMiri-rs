@@ -126,6 +126,19 @@ reason, and a rule that matches nothing make the script exit with status 1:
 decide, and write the reason into `tool/port-audit.toml`. A shallow submodule
 lacks the upstream base; `--fetch` gets it.
 
+Only the arch layer and the KMiri board or entry (in BlueOS also its patch of a
+library, which is not looked at) may speak to KMiri. The script also fails if
+another `.rs` file of the fork's HEAD names one of KMiri's instructions
+(`miri_asm`, `kern_miri_*`) or the architecture module (`arch::kmiri`,
+`arch::miri`, Tock's crates `kmiri` and `kmiri_chip`), in a `use` tree too. It
+does not see the module under another name (`use crate::arch as a`). Generic
+code calls functions with neutral names instead: the memory hooks, which do
+nothing by default and which the arch layer implements, or a function that
+every architecture has. The few places where KMiri needs other code than
+hardware are listed as switches or cuts. `tool/test-port-audit.py` is the
+self-test; CI runs only that, so run the audit itself after a change to a
+kernel.
+
 # Is a port layer free of real hardware?
 
 A kernel's port layer (`arch/miri`, `arch/kmiri`, and the KMiri board where

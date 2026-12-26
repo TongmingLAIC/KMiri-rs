@@ -29,6 +29,14 @@ jobs:
       - name: Self-test of tool/port-neutral.py on a made-up kernel
         run: python3 tool/test-port-neutral.py
 
+  port-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Self-test of tool/port-audit.py on a made-up kernel
+        run: python3 tool/test-port-audit.py
+
   irq-sweep:
     runs-on: ubuntu-latest
     steps:
