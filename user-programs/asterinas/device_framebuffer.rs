@@ -135,6 +135,7 @@ fn open_framebuffer(m: &mut User) -> (usize, usize) {
     let fd = syscall(OPENAT, &[AT_FDCWD as usize, path, O_RDWR, 0]);
     if fd == -ENOENT || fd == -ENODEV || fd == -ENXIO {
         skip(m, fd);
+        kmiri_user::skip("no framebuffer behind /dev/fb0");
         exit_group(0);
     }
     let fd = ok(fd);

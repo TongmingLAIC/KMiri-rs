@@ -1,0 +1,4 @@
+# The random number generator that /dev/hwrng reads.
+[[virtio_rng]]
+base_addr = 0x1000_2000
+irq = 2

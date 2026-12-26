@@ -4,6 +4,7 @@ use core::mem::{size_of, MaybeUninit};
 use crate::{Signal, UPtr};
 
 extern "Rust" {
+    fn miri_write_to_stderr(bytes: &[u8]);
     fn kern_miri_u_call(nr: usize, args: *const usize, ret: *mut usize);
     fn kern_miri_u_child(func: fn(*const u8), data: *const u8, size: usize);
     fn kern_miri_u_addr(func: fn(*const u8), at: usize) -> usize;
@@ -138,3 +139,14 @@ pub fn get(addr: usize, bytes: &mut [u8]) {
 
 /// KMiri has logged the system calls as they were made.
 pub fn process_ends() {}
+
+pub fn skip(why: &str) {
+    // In one piece, since another CPU may write too.
+    let mut line = [0; 256];
+    let mut len = 0;
+    for part in ["[kmiri user] skipped: ", why, "\n"] {
+        line[len..len + part.len()].copy_from_slice(part.as_bytes());
+        len += part.len();
+    }
+    unsafe { miri_write_to_stderr(&line[..len]) };
+}

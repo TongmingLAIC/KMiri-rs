@@ -272,6 +272,7 @@ fn load_value(s: Scratch, fd: isize, offset: i32) -> isize {
 
 fn program_name_uses_linux_identifier_alphabet(m: &mut User, s: Scratch) {
     if !can_load_bpf_programs(m) {
+        skip("BPF_PROG_LOAD needs CAP_BPF, CAP_SYS_ADMIN or CAP_NET_ADMIN");
         return;
     }
     for name in ["a_b.c1", "", "abcdefghijklmno"] {
@@ -287,6 +288,7 @@ fn program_name_uses_linux_identifier_alphabet(m: &mut User, s: Scratch) {
 
 fn license_is_bounded_raw_bytes(m: &mut User, s: Scratch) {
     if !can_load_bpf_programs(m) {
+        skip("BPF_PROG_LOAD needs CAP_BPF, CAP_SYS_ADMIN or CAP_NET_ADMIN");
         return;
     }
     let raw_license = m.bytes(&[0xff, 0]);
@@ -301,6 +303,7 @@ fn license_is_bounded_raw_bytes(m: &mut User, s: Scratch) {
 /// left out.
 fn license_truncates_before_inaccessible_page(m: &mut User, s: Scratch) {
     if !can_load_bpf_programs(m) {
+        skip("BPF_PROG_LOAD needs CAP_BPF, CAP_SYS_ADMIN or CAP_NET_ADMIN");
         return;
     }
     let region = ok(syscall(
@@ -334,6 +337,7 @@ fn license_truncates_before_inaccessible_page(m: &mut User, s: Scratch) {
 
 fn descriptor_limit_failure_can_retry_and_retire_identity(m: &mut User, s: Scratch) {
     if !can_load_bpf_programs(m) {
+        skip("BPF_PROG_LOAD needs CAP_BPF, CAP_SYS_ADMIN or CAP_NET_ADMIN");
         return;
     }
     let original = m.value([0u64; 2]);
@@ -378,6 +382,7 @@ fn descriptor_limit_failure_can_retry_and_retire_identity(m: &mut User, s: Scrat
 
 fn trailing_ld_imm64_fails_closed(m: &mut User, s: Scratch) {
     if !can_load_bpf_programs(m) {
+        skip("BPF_PROG_LOAD needs CAP_BPF, CAP_SYS_ADMIN or CAP_NET_ADMIN");
         return;
     }
     // The original DKC-005 reproducer: a single half instruction used to walk
@@ -389,6 +394,7 @@ fn trailing_ld_imm64_fails_closed(m: &mut User, s: Scratch) {
 
 fn malformed_second_slot_is_rejected(m: &mut User, s: Scratch) {
     if !can_load_bpf_programs(m) {
+        skip("BPF_PROG_LOAD needs CAP_BPF, CAP_SYS_ADMIN or CAP_NET_ADMIN");
         return;
     }
     assert_eq!(
@@ -416,6 +422,7 @@ fn malformed_second_slot_is_rejected(m: &mut User, s: Scratch) {
 
 fn generic_imm64_is_accepted(m: &mut User, s: Scratch) {
     if !can_load_bpf_programs(m) {
+        skip("BPF_PROG_LOAD needs CAP_BPF, CAP_SYS_ADMIN or CAP_NET_ADMIN");
         return;
     }
     let program = load(
@@ -433,6 +440,7 @@ fn generic_imm64_is_accepted(m: &mut User, s: Scratch) {
 
 fn unknown_pseudo_register_is_rejected(m: &mut User, s: Scratch) {
     if !can_load_bpf_programs(m) {
+        skip("BPF_PROG_LOAD needs CAP_BPF, CAP_SYS_ADMIN or CAP_NET_ADMIN");
         return;
     }
     assert_eq!(
@@ -446,6 +454,7 @@ fn unknown_pseudo_register_is_rejected(m: &mut User, s: Scratch) {
 
 fn unknown_opcodes_are_rejected(m: &mut User, s: Scratch) {
     if !can_load_bpf_programs(m) {
+        skip("BPF_PROG_LOAD needs CAP_BPF, CAP_SYS_ADMIN or CAP_NET_ADMIN");
         return;
     }
     // `0x00` is the cBPF `LD | IMM | W` form; eBPF only defines `DW`.
@@ -456,6 +465,7 @@ fn unknown_opcodes_are_rejected(m: &mut User, s: Scratch) {
 
 fn ldx_reserved_fields_are_rejected(m: &mut User, s: Scratch) {
     if !can_load_bpf_programs(m) {
+        skip("BPF_PROG_LOAD needs CAP_BPF, CAP_SYS_ADMIN or CAP_NET_ADMIN");
         return;
     }
     // `LDX` with a non-zero immediate.
@@ -507,6 +517,7 @@ fn ldx_reserved_fields_are_rejected(m: &mut User, s: Scratch) {
 
 fn map_fd_resolution(m: &mut User, s: Scratch) {
     if !can_load_bpf_programs(m) {
+        skip("BPF_PROG_LOAD needs CAP_BPF, CAP_SYS_ADMIN or CAP_NET_ADMIN");
         return;
     }
     let map = create_array_map(s, 8, 1);
@@ -572,6 +583,7 @@ fn map_fd_resolution(m: &mut User, s: Scratch) {
 
 fn map_value_offset_bounds(m: &mut User, s: Scratch) {
     if !can_load_bpf_programs(m) {
+        skip("BPF_PROG_LOAD needs CAP_BPF, CAP_SYS_ADMIN or CAP_NET_ADMIN");
         return;
     }
     let map = create_array_map(s, 8, 1);
@@ -591,6 +603,7 @@ fn map_value_offset_bounds(m: &mut User, s: Scratch) {
 
 fn map_value_requires_direct_value_support(m: &mut User, s: Scratch) {
     if !can_load_bpf_programs(m) {
+        skip("BPF_PROG_LOAD needs CAP_BPF, CAP_SYS_ADMIN or CAP_NET_ADMIN");
         return;
     }
     let one_entry = create_array_map(s, 8, 1);
@@ -618,6 +631,7 @@ fn map_value_requires_direct_value_support(m: &mut User, s: Scratch) {
 
 fn map_value_resolves_descriptor_before_offset(m: &mut User, s: Scratch) {
     if !can_load_bpf_programs(m) {
+        skip("BPF_PROG_LOAD needs CAP_BPF, CAP_SYS_ADMIN or CAP_NET_ADMIN");
         return;
     }
     // Linux resolves the map descriptor first, so a bad fd wins over a bad
@@ -628,6 +642,7 @@ fn map_value_resolves_descriptor_before_offset(m: &mut User, s: Scratch) {
 
 fn map_idx_without_fd_array_is_protocol_error(m: &mut User, s: Scratch) {
     if !can_load_bpf_programs(m) {
+        skip("BPF_PROG_LOAD needs CAP_BPF, CAP_SYS_ADMIN or CAP_NET_ADMIN");
         return;
     }
     let map = create_array_map(s, 8, 1);
@@ -674,6 +689,7 @@ fn map_idx_without_fd_array_is_protocol_error(m: &mut User, s: Scratch) {
 
 fn used_maps_are_deduplicated_and_bounded(m: &mut User, s: Scratch) {
     if !can_load_bpf_programs(m) {
+        skip("BPF_PROG_LOAD needs CAP_BPF, CAP_SYS_ADMIN or CAP_NET_ADMIN");
         return;
     }
     let map = create_array_map(s, 8, 1);
@@ -721,6 +737,7 @@ fn used_maps_are_deduplicated_and_bounded(m: &mut User, s: Scratch) {
 
 fn array_map_allocation_bounds(m: &mut User, s: Scratch) {
     if !can_load_bpf_programs(m) {
+        skip("BPF_PROG_LOAD needs CAP_BPF, CAP_SYS_ADMIN or CAP_NET_ADMIN");
         return;
     }
     // Linux `array_map_alloc_check()` caps `value_size` at `INT_MAX` with
@@ -736,11 +753,13 @@ fn contains(bytes: &[u8], needle: &[u8]) -> bool {
 
 fn map_ownership_and_verifier_rollback(m: &mut User) {
     if !can_load_bpf_programs(m) {
+        skip("BPF_PROG_LOAD needs CAP_BPF, CAP_SYS_ADMIN or CAP_NET_ADMIN");
         return;
     }
     let path = m.str("/sys/kernel/debug/bpf/map_lifetime_selftest");
     let report_fd = syscall(OPENAT, &[AT_FDCWD, path, O_RDONLY | O_CLOEXEC, 0]);
     if report_fd == -ENOENT {
+        skip("there is no map ownership diagnostic");
         return;
     }
     assert!(report_fd >= 0);

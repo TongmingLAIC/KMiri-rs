@@ -135,6 +135,7 @@ fn has_net_admin(m: &mut User) -> bool {
 
 fn invalid_fd_with_native_and_extended_size(m: &mut User) {
     if !has_net_admin(m) {
+        skip("there is no CAP_NET_ADMIN");
         return;
     }
     let attr = invalid_device_query(m);
@@ -169,6 +170,7 @@ fn zero_sized_null_attribute_does_not_fault_kernel() {
 
 fn invalid_and_non_cgroup_file_descriptors(m: &mut User) {
     if !has_net_admin(m) {
+        skip("there is no CAP_NET_ADMIN");
         return;
     }
     let fd = ok(syscall(
@@ -198,6 +200,7 @@ fn invalid_and_non_cgroup_file_descriptors(m: &mut User) {
 
 fn empty_cgroup_query_and_flags_validation(m: &mut User) {
     if !has_net_admin(m) {
+        skip("there is no CAP_NET_ADMIN");
         return;
     }
     let fd = syscall(
@@ -210,6 +213,7 @@ fn empty_cgroup_query_and_flags_validation(m: &mut User) {
         ],
     );
     if fd < 0 {
+        skip("there is no cgroup2 mount");
         return;
     }
     let fd = fd as u32;
@@ -246,6 +250,7 @@ fn empty_cgroup_query_and_flags_validation(m: &mut User) {
 /// left out.
 fn short_input_still_writes_fixed_output_fields(m: &mut User) {
     if !has_net_admin(m) {
+        skip("there is no CAP_NET_ADMIN");
         return;
     }
     let fd = syscall(
@@ -258,6 +263,7 @@ fn short_input_still_writes_fixed_output_fields(m: &mut User) {
         ],
     );
     if fd < 0 {
+        skip("there is no cgroup2 mount");
         return;
     }
     let fd = fd as u32;
@@ -303,6 +309,7 @@ fn other_commands_never_panic(m: &mut User) {
 
 fn deleted_cgroup_directory_is_offline(m: &mut User) {
     if !has_net_admin(m) {
+        skip("there is no CAP_NET_ADMIN");
         return;
     }
     let pid = syscall(GETPID, &[]);
@@ -310,6 +317,7 @@ fn deleted_cgroup_directory_is_offline(m: &mut User) {
     let len = put_text(path, format_args!("/sys/fs/cgroup/dkc004-{pid}"));
     path.at(len).store(0u8);
     if syscall(MKDIR, &[path.0, 0o755]) != 0 {
+        skip("cannot create a test cgroup");
         return;
     }
     let fd = syscall(
@@ -318,10 +326,12 @@ fn deleted_cgroup_directory_is_offline(m: &mut User) {
     );
     if fd < 0 {
         syscall(RMDIR, &[path.0]);
+        skip("cannot open the test cgroup");
         return;
     }
     if syscall(RMDIR, &[path.0]) != 0 {
         syscall(CLOSE, &[fd as usize]);
+        skip("cannot remove the test cgroup");
         return;
     }
     let attr = invalid_device_query(m);
@@ -338,6 +348,7 @@ fn existing_map_create_still_works(m: &mut User) {
     attr.field::<u32>(MAX_ENTRIES).store(1);
     let fd = syscall(BPF, &[BPF_MAP_CREATE, attr.0, ATTR_SIZE]);
     if fd < 0 && (fd == -EPERM || fd == -EACCES) {
+        skip("the host policy denied BPF map creation");
         return;
     }
     assert!(fd >= 0);

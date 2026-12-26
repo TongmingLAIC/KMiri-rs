@@ -200,6 +200,7 @@ fn bpf_map_uses_common_filesystem(m: &mut User) {
     let fd = syscall(BPF, &[BPF_MAP_CREATE, attr.0, BPF_ATTR_SIZE]);
     if fd == -EPERM || fd == -EACCES {
         // `GTEST_SKIP`: the host denied BPF, so the case is not made.
+        skip("the host BPF policy denied map creation");
         return;
     }
     check_anon_fd(m, fd, b"anon_inode:bpf-map");
@@ -224,6 +225,7 @@ fn bpf_program_uses_common_filesystem(m: &mut User) {
     let fd = syscall(BPF, &[BPF_PROG_LOAD, attr.0, BPF_ATTR_SIZE]);
     if fd == -EPERM || fd == -EACCES {
         // `GTEST_SKIP`: the host denied BPF, so the case is not made.
+        skip("the host BPF policy denied program load");
         return;
     }
     check_anon_fd(m, fd, b"anon_inode:bpf-prog");
@@ -241,6 +243,7 @@ fn perf_event_retains_special_mmap_filesystem(m: &mut User) {
     let fd = syscall(PERF_EVENT_OPEN, &[attr.0, usize::MAX, 0, usize::MAX, 0]);
     if fd == -EPERM || fd == -EACCES {
         // `GTEST_SKIP`: the host denied perf events, so the case is not made.
+        skip("the host perf policy denied event creation");
         return;
     }
     check_anon_fd(m, fd, b"anon_inode:[perf_event]");
@@ -252,6 +255,7 @@ fn fs_context_uses_common_filesystem(m: &mut User) {
     let fd = syscall(FSOPEN, &[name, FSOPEN_CLOEXEC]);
     if fd == -EPERM || fd == -EACCES {
         // `GTEST_SKIP`: the host denied fsopen, so the case is not made.
+        skip("the host mount policy denied fsopen");
         return;
     }
     check_anon_fd(m, fd, b"anon_inode:[fscontext]");
