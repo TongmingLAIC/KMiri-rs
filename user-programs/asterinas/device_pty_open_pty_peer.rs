@@ -100,6 +100,7 @@ fn open_peer_from_master_mount(m: &mut User, d: &Devpts) {
     assert_eq!(syscall(FSTAT, &[peer, peer_stat.0]), 0);
 
     let path_stat = m.room::<u8>(STAT_SIZE);
+    path_stat.put(&[0xff; STAT_SIZE]);
     assert_eq!(
         syscall(
             NEWFSTATAT,

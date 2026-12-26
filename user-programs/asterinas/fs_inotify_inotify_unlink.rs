@@ -1,7 +1,8 @@
 //! Asterinas, `fs/inotify/inotify_unlink.c`: a file that `unlink` has deleted
 //! keeps its descriptor, and the entry of `/proc/self/fd` for it leads to its
 //! inode, but that inode is deleted, so `inotify_add_watch` on the entry
-//! answers `ENOENT` and adds no watch.
+//! answers `ENOENT` and adds no watch on Asterinas (the C expects it to succeed
+//! elsewhere).
 //! From `fs/inotify/inotify_unlink.c`.
 #![forbid(unsafe_code)]
 

@@ -7,7 +7,8 @@
 //! that `waitpid` reports and in the `siginfo_t` that `PTRACE_GETSIGINFO`
 //! gives, and `PTRACE_GETEVENTMSG` gives the pid of the exec'd process and the
 //! exit status of the exiting one.
-//! From `process/ptrace/set_options.c`.
+//! From `process/ptrace/set_options.c`, whose tests of the clone-family events
+//! are left out: the C does not compile them for Asterinas.
 #![forbid(unsafe_code)]
 
 use kmiri_user::*;
@@ -86,7 +87,7 @@ fn wexitstatus(status: i32) -> i32 {
 
 /// `WIFSIGNALED(status)`.
 fn wifsignaled(status: i32) -> bool {
-    (status & 0x7f) + 1 >= 2
+    !matches!(status & 0x7f, 0 | 0x7f)
 }
 
 /// `WTERMSIG(status)`.

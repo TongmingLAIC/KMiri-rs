@@ -502,7 +502,7 @@ fn unbound_write_and_sync_keep_their_own_linux_boundaries(m: &mut User) {
 pub fn main() {
     let mut m = User::new(0x2_0000);
 
-    // The eight `LoopLifecycleIo` tests, in the order of the trace.
+    // The eight `LoopLifecycleIo` tests, in the order of gtest.
     never_bound_reads_are_eof_across_all_entries_and_payloads(&mut m);
     explicit_clear_makes_existing_description_read_eof(&mut m);
     busy_clear_retains_mapping_until_the_last_opener_closes(&mut m);

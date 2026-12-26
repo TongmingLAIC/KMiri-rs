@@ -72,8 +72,8 @@ const PROT_READ: usize = 1;
 const PROT_WRITE: usize = 2;
 const MAP_PRIVATE: usize = 0x02;
 const MAP_ANONYMOUS: usize = 0x20;
-/// The default maximum of `SO_SNDBUF` and `SO_RCVBUF`, which the kernel
-/// doubles.
+/// What `SO_SNDBUF` and `SO_RCVBUF` report at their default maximum: twice
+/// 212992.
 const BUFFER_MAX: i32 = 425984;
 /// The `int` `-1` of `setsockopt(-1, ..)`, which the C library passes
 /// zero-extended.

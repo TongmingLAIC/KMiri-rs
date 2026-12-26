@@ -77,7 +77,7 @@ fn wexitstatus(status: i32) -> i32 {
 
 /// `WIFSIGNALED(status)`.
 fn wifsignaled(status: i32) -> bool {
-    (status & 0x7f) + 1 >= 2
+    !matches!(status & 0x7f, 0 | 0x7f)
 }
 
 /// `WTERMSIG(status)`.

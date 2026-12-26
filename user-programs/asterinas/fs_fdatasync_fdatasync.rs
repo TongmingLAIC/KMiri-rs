@@ -22,7 +22,8 @@ const O_TRUNC: usize = 0x200;
 const S_IRUSR: usize = 0o400;
 const S_IWUSR: usize = 0o200;
 
-/// The directory that the test gets: `argv[1]` of the trace.
+/// The directory that the test gets as `argv[1]`; the check of `argc` is left
+/// out.
 const DIRECTORY: &str = "/";
 
 /// `data` of `test_fdatasync_on_fs`.

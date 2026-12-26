@@ -308,7 +308,7 @@ fn write_on_ro_ebadf(m: &mut User) {
 /// `test_hwrng_write_on_wo_einval`: Asterinas does not pass the access mode to
 /// `Device::open`, so the write-only open succeeds and the write fails with
 /// `EBADF`; the `EINVAL` of the `#else` branch is what Linux does, and the test
-/// does not compile it for Asterinas (`src/asterinas/common/Makefile`).
+/// does not compile it for Asterinas.
 fn write_on_wo_einval(m: &mut User) {
     let buf = m.room::<u8>(16);
     let fd = open_hwrng(m, O_WRONLY);

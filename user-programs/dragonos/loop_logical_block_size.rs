@@ -430,7 +430,7 @@ pub fn main() {
     let mut m = User::new(0x2_0000);
     let data = aligned(&mut m, 8192, 4096);
 
-    // The eleven `LoopLogicalBlockSize` tests, in the order of the trace.
+    // The eleven `LoopLogicalBlockSize` tests, in the order of gtest.
     unbound_state_precedes_invalid_size(&mut m);
     invalid_configure_leaves_device_unbound(&mut m);
     bad_backing_descriptor_precedes_invalid_size(&mut m);

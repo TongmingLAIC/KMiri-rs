@@ -73,7 +73,7 @@ fn strcmp_eq(ptr: UPtr<u8>, s: &[u8]) -> bool {
 }
 
 fn wifsignaled(status: i32) -> bool {
-    (status & 0x7f) + 1 >= 2
+    !matches!(status & 0x7f, 0 | 0x7f)
 }
 
 fn wtermsig(status: i32) -> i32 {
