@@ -34,7 +34,7 @@
 - **设备线**固定送 0 号 CPU，内核不能改；内核要设别的 CPU 时返回错误。按电平处理：启用时用 `irq_line_set_masked(line, false)` 放开。驱动不清设备的中断状态，就会反复进中断；内核不调 `irq_line_ack`，这条线就不再投递。
 - 入口里只记下来源、以后再处理的内核，入口返回后定时器还挂着，会对同一次到期再投递一次。在入口里先取消定时器，或处理之前保持关中断。设备线在处理之前不要应答。
 - `wait_for_interrupt(enable_irq)` 不能在中断处理函数里调用。出错后的停机循环用 `cpu_stop`。
-- 用 `[irq] trace` 或 `list_points` 确认投递。默认在基本块开头投递，`unit = "statement"` 可细到语句。`tick_interval_basic_blocks`、`inject_at_basic_blocks` 和随机注入是让已经设好的定时器提前到期，定时器没设时不起作用。要固定程序点用 `[[irq.inject]]`，区分 raise 和 hold，核间中断只能 hold。查 `mirch/irq.rs`、`mirch/irq_points.rs`。
+- 用 `[irq] trace` 或 `list_points` 确认投递。默认在基本块开头投递，`unit = "statement"` 可细到语句。`tick_interval_basic_blocks`、`inject_at_basic_blocks` 和随机注入是让已经设好的定时器提前到期，定时器没设时不起作用。要固定程序点用 `[[irq.inject]]`，`mode` 区分 raise（默认，让定时器在该点到期）和 hold（把机器自己产生的中断推迟到该点）。raise 只能用于定时器；核间中断（`source = "ipi"`）和设备线（`source = 线号`）只能 hold，否则启动时报错。查 `mirch/irq.rs`、`mirch/irq_points.rs`。
 
 ## 上下文与多核
 
