@@ -4,6 +4,9 @@
 
 use crate::*;
 
+const CLOSE: usize = 3;
+const IOCTL: usize = 16;
+const SOCKET: usize = 41;
 const WAIT4: usize = 61;
 const CHDIR: usize = 80;
 const MKDIR: usize = 83;
@@ -57,4 +60,25 @@ pub fn asterinas(dir: &str) {
     syscall(MKDIR, &[ramfs, 0o755]);
     let dir = m.str(dir);
     assert_eq!(syscall(CHDIR, &[dir]), 0);
+}
+
+/// Brings the network cards of DragonOS up (`eth0` to `eth20`). In an installed
+/// system its script `dragon-network` does this, with `ip link set dev .. up`.
+pub fn dragonos_network() {
+    const SIOCGIFFLAGS: usize = 0x8913;
+    const SIOCSIFFLAGS: usize = 0x8914;
+    let mut m = User::new(0x1000);
+    let fd = ok(syscall(SOCKET, &[2, 2, 0]));
+    // `struct ifreq`: the name, then the flags.
+    let request = m.room::<u8>(40);
+    for card in 0..=20 {
+        request.put(&[0; 40]);
+        put_text(request, format_args!("eth{card}"));
+        if syscall(IOCTL, &[fd, SIOCGIFFLAGS, request.0]) == 0 {
+            let flags = request.field::<u16>(16);
+            flags.store(flags.load() | 1);
+            assert_eq!(syscall(IOCTL, &[fd, SIOCSIFFLAGS, request.0]), 0);
+        }
+    }
+    syscall(CLOSE, &[fd]);
 }
