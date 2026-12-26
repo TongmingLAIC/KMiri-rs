@@ -5,7 +5,7 @@
 #   init         the static executable, which runs natively (QEMU), and which the
 #                kernel finds in the initramfs under KMiri too;
 #   Cargo.toml, src/   the same program as the crate for KMIRI_USER_PROGRAM;
-#   files/       the executables that the program execs, by their paths in the root;
+#   files/       the other files that the program needs, by their paths in the root;
 #   initrd.cpio, kmiri.toml   for Asterinas: the initramfs and the configuration.
 # For Tock only the crate: natively, the applications are the C programs.
 # --strace: OUT/init is the test alone, not as /init, and keeps no record of its
@@ -56,13 +56,23 @@ alone() {
 
 ARGS=() EXECUTABLES=() MODS= EXECS=
 if [ "$FILES" != - ]; then
-    for f in $FILES; do # FILE=PROGRAM
+    for f in $FILES; do # FILE=PROGRAM, or FILE=ext4:SIZE
         mkdir -p "$(dirname "$OUT/files/${f%%=*}")"
+        EXECUTABLES+=("${f%%=*}=$OUT/files/${f%%=*}")
+        if [[ ${f#*=} == ext4:* ]]; then
+            rm -f "$OUT/files/${f%%=*}"
+            # As the Makefile of the tests makes it, but the same image each
+            # time (with the same mke2fs). The file ends where the image is zero up to its end, for a small
+            # archive; the program extends its copy to SIZE.
+            E2FSPROGS_FAKE_TIME=1 PATH=$PATH:/usr/sbin:/sbin mke2fs -q -t ext4 -F -b 4096 -O ^orphan_file -U clear -E hash_seed=00000000-0000-0000-0000-000000000001 \
+                "$OUT/files/${f%%=*}" "${f#*=ext4:}"
+            python3 -c 'import sys; f = open(sys.argv[1], "rb+"); f.truncate(len(f.read().rstrip(b"\0")))' "$OUT/files/${f%%=*}"
+            continue
+        fi
         alone "$KERNEL/${f#*=}" "$OUT/files/${f%%=*}"
         ENTRY=$(readelf -h "$OUT/files/${f%%=*}" | awk '/Entry point/ { print $4 }')
         MODS+="#[path = \"$HERE/$KERNEL/${f#*=}.rs\"]"$'\n'"mod ${f#*=};"$'\n'
         EXECS+=", ${f#*=}::main => $ENTRY"
-        EXECUTABLES+=("${f%%=*}=$OUT/files/${f%%=*}")
     done
 fi
 [ -z "$STRACE" ] || { alone "$PROGRAM" "$OUT/init"; exit; }
