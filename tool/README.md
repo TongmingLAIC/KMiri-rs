@@ -84,8 +84,9 @@ tool/irq-sweep.py --dir tests/vmspace-activate-irq --toml base.toml \
 (`random_injection_rate = 0.0`). `OUT/results.tsv` has one line per point.
 The interrupt is the timer's by default, and `--source` names another: a
 device's line by its number, or `ipi`. With `--hold`, the machine's own
-interrupts of that source are held back until the point instead. See the head
-of the script for all options.
+interrupts of that source are held back until the point instead; a line and
+`ipi` need it, as an interrupt that no device raised and an IPI that no CPU
+sent cannot arrive. See the head of the script for all options.
 
 The sweep covers every way a single interrupt can fall into the function on
 the path the program takes. It says nothing about other paths or about two

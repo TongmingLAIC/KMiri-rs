@@ -16,7 +16,8 @@ sweep must inject at every point that is ever reached with interrupts on:
 
 An interrupt at 1/0 is Undefined Behavior, so a sweep that drops that point
 reports a clean function. In a second function, `closed`, no point is ever
-reached with interrupts on. A line that the tool cannot read is an error.
+reached with interrupts on. A line that the tool cannot read is an error, and
+so is a device's line as `--source` without `--hold`.
 """
 import csv, os, subprocess, sys, tempfile
 
@@ -46,12 +47,12 @@ else:
 '''
 
 
-def sweep(tmp, function):
+def sweep(tmp, function, *options):
     """Runs the tool on `function`: its exit status, its output, and the verdict at each point."""
-    out = os.path.join(tmp, "out-" + function)
+    out = os.path.join(tmp, "out-" + function + "".join(options))
     p = subprocess.run([sys.executable, SWEEP, out, "--dir", os.path.join(tmp, "kernel"),
                         "--toml", os.path.join(tmp, "base.toml"), "--function", function,
-                        "--exact", "--cmd", f"{sys.executable} kernel.py"], capture_output=True, text=True)
+                        "--exact", "--cmd", f"{sys.executable} kernel.py", *options], capture_output=True, text=True)
     try:
         with open(out + "/results.tsv") as f:
             points = {(int(r["block"]), int(r["statement"])): (r["source"], r["injected"], r["outcome"])
@@ -78,4 +79,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     rc, text, points = sweep(tmp, "strange")
     assert rc != 0 and "cannot read every" in text, f"{rc} {points}\n{text}"
+
+    rc, text, points = sweep(tmp, "f", "--source", "5")
+    assert (rc, points) == (2, None) and "--source 5 needs --hold" in text, f"{rc} {points}\n{text}"
 print("ok")
