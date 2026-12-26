@@ -86,7 +86,7 @@ fn wexitstatus(status: i32) -> i32 {
 }
 
 fn wifsignaled(status: i32) -> bool {
-    (status & 0x7f) + 1 >= 2
+    (((status & 0x7f) + 1) as i8) >> 1 > 0
 }
 
 fn wtermsig(status: i32) -> i32 {

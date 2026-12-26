@@ -1,7 +1,8 @@
-//! DragonOS, `balloon_memory_integrity.cc`: a 32 MiB anonymous mapping is
-//! filled with a pattern and every word of it, page interiors included, is
-//! read back, so that a misplaced host discard cannot hide behind touching only
-//! each page's first byte. From `balloon_memory_integrity.cc`.
+//! DragonOS, `balloon_memory_integrity.cc`: an anonymous mapping, of 32 MiB
+//! natively and of 1 MiB under KMiri, is filled with a pattern and every word of
+//! it, page interiors included, is read back, so that a misplaced host discard
+//! cannot hide behind touching only each page's first byte.
+//! From `balloon_memory_integrity.cc`.
 #![forbid(unsafe_code)]
 
 use kmiri_user::*;

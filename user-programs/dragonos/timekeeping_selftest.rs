@@ -150,21 +150,24 @@ fn kernel_pure_and_transactional_checks_pass(m: &mut User, path: usize) {
             "virtual_time.{name}=ok"
         );
     }
-    // The parts about the KVM clock and the TSC. The kernel under KMiri has
-    // neither, and its report leaves them out.
+    assert!(report
+        .find(b"timekeeping.backward_delta_boundaries=ok\n")
+        .is_some());
+    assert!(report
+        .find(b"timekeeping.backward_read_zero_elapsed=ok\n")
+        .is_some());
+    assert!(report
+        .find(b"timekeeping.backward_forward_fraction_progress=ok\n")
+        .is_some());
+    // These five checks are not in the kernel built for KMiri:
+    // `kvm_allocator.staged_success`,
+    // `kvm_allocator.mapping_failure_releases_frame`,
+    // `timekeeping.tsc_deadline_conversion`, `virtual_time.kvm_steal_reader` and
+    // `virtual_time.kvm_shutdown_states`.
     if cfg!(not(miri)) {
         assert!(report.find(b"kvm_allocator.staged_success=ok\n").is_some());
         assert!(report
             .find(b"timekeeping.tsc_deadline_conversion=ok\n")
-            .is_some());
-        assert!(report
-            .find(b"timekeeping.backward_delta_boundaries=ok\n")
-            .is_some());
-        assert!(report
-            .find(b"timekeeping.backward_read_zero_elapsed=ok\n")
-            .is_some());
-        assert!(report
-            .find(b"timekeeping.backward_forward_fraction_progress=ok\n")
             .is_some());
         assert!(report.find(b"virtual_time.kvm_steal_reader=ok\n").is_some());
         assert!(report

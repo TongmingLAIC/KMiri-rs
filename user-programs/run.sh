@@ -18,7 +18,7 @@ asterinas/*)
     END="The init process terminates with code 0" ;;
 dragonos/*)
     TREE=${DRAGONOS:-$HERE/../DragonOS}
-    mkdir -p "$OUT/run/root/bin"; cp "$OUT"/files/* "$OUT/run/root/bin/" 2> /dev/null
+    mkdir -p "$OUT/run/root"; cp -r "$OUT/files/." "$OUT/run/root/"
     OUT=$OUT/run "$TREE/tools/kmiri/run.sh" "${CONFIG:-$TREE/tools/kmiri/kmiri-program.toml}" > "$LOG" 2>&1
     END="syscall 169(0xfee1dead" ;;
 esac

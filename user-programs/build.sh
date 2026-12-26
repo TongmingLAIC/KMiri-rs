@@ -5,7 +5,7 @@
 #   init         the static executable, which runs natively (QEMU), and which the
 #                kernel finds in the initramfs under KMiri too;
 #   Cargo.toml, src/   the same program as the crate for KMIRI_USER_PROGRAM;
-#   files/       the executables that the program execs;
+#   files/       the executables that the program execs, by their paths in the root;
 #   initrd.cpio, kmiri.toml   for Asterinas: the initramfs and the configuration.
 # For Tock only the crate: natively, the applications are the C programs.
 # --strace: OUT/init is the test alone, not as /init, and keeps no record of its

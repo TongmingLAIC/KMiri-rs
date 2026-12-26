@@ -1,11 +1,12 @@
-//! DragonOS, `directory_read_admission.cc`: how a directory treats a read
-//! whose arguments are admitted before the directory operation runs. A
-//! zero-length `read` or `pread64` of a directory is `EISDIR`, whatever buffer
-//! it names, and it does not move the position; a numerically valid but
+//! DragonOS, `directory_read_admission.cc`: how a directory treats a read whose
+//! arguments are admitted before the directory operation runs. A zero-length
+//! `read` or `pread64` of a directory is `EISDIR`, also with a null or an
+//! unmapped buffer, and it does not move the position; a numerically valid but
 //! inaccessible page is not probed, so that read is `EISDIR`, while
-//! `UINTPTR_MAX` is `EFAULT`; an empty vector list completes with 0 without
-//! reaching the directory, a vector whose base cannot be read is `EFAULT`, and
-//! a vector with bytes is `EISDIR`; a negative explicit position is `EINVAL`
+//! `UINTPTR_MAX` is `EFAULT`, with a length of 0 too; an empty vector list, or
+//! vectors of length 0, complete with 0 without reaching the directory, a base
+//! of `UINTPTR_MAX` or a vector array that cannot be read is `EFAULT`, and a
+//! vector with bytes is `EISDIR`; a negative explicit position is `EINVAL`
 //! before any buffer is looked at. The controls: a bad descriptor and a
 //! write-only descriptor are `EBADF` even for a zero-length read, and a
 //! zero-length read of a regular file, a pipe or a socket consumes no data.

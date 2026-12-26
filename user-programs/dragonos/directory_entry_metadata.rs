@@ -40,6 +40,9 @@ const MS_PRIVATE: usize = 1 << 18;
 const MS_REC: usize = 1 << 14;
 const MNT_DETACH: usize = 2;
 
+// Errors.
+const EPERM: isize = 1;
+
 // What `d_type` is (`dirent.h`).
 const DT_DIR: u8 = 4;
 const DT_LNK: u8 = 10;
@@ -224,8 +227,12 @@ struct Fixture {
 
 impl Fixture {
     /// `SetUp`.
-    fn new(m: &mut User, path: &str) -> Self {
+    /// `None` where the C test skips: without `CAP_SYS_ADMIN`.
+    fn new(m: &mut User, path: &str) -> Option<Self> {
         let result = syscall(UNSHARE, &[CLONE_NEWNS]);
+        if result == -EPERM {
+            return None;
+        }
         assert_eq!(result, 0, "unshare failed: errno={}", -result);
         let slash = m.str("/");
         let result = syscall(MOUNT, &[0, slash, 0, MS_PRIVATE | MS_REC, 0]);
@@ -239,10 +246,10 @@ impl Fixture {
         let ramfs = m.str("ramfs");
         let result = syscall(MOUNT, &[none, base.0, ramfs, 0, 0]);
         assert_eq!(result, 0, "mount(base, ramfs) failed: errno={}", -result);
-        Fixture {
+        Some(Fixture {
             base,
             mounted: true,
-        }
+        })
     }
 }
 
@@ -258,7 +265,9 @@ impl Drop for Fixture {
 
 /// `DirectoryEntryMetadata.MountedChildReportsUnderlyingInode`.
 fn mounted_child_reports_underlying_inode(m: &mut User) {
-    let fixture = Fixture::new(m, "/tmp/dirent-metadata-AAAAAA");
+    let Some(fixture) = Fixture::new(m, "/tmp/dirent-metadata-AAAAAA") else {
+        return;
+    };
     let child = m.str("/tmp/dirent-metadata-AAAAAA/child");
     assert_eq!(syscall(MKDIR, &[child, 0o700]), 0);
     let lower = m.room::<u8>(STAT_SIZE);
@@ -295,7 +304,9 @@ fn mounted_child_reports_underlying_inode(m: &mut User) {
 
 /// `DirectoryEntryMetadata.RetainedDirectoryUsesItsOriginalChildrenAfterOvermount`.
 fn retained_directory_uses_its_original_children_after_overmount(m: &mut User) {
-    let fixture = Fixture::new(m, "/tmp/dirent-metadata-BBBBBB");
+    let Some(fixture) = Fixture::new(m, "/tmp/dirent-metadata-BBBBBB") else {
+        return;
+    };
     let item = m.str("/tmp/dirent-metadata-BBBBBB/item");
     let target = m.str("target");
     assert_eq!(syscall(SYMLINK, &[target, item]), 0);

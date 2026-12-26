@@ -122,7 +122,7 @@ fn wexitstatus(status: i32) -> i32 {
 }
 
 fn wifsignaled(status: i32) -> bool {
-    (status & 0x7f) + 1 >= 2
+    !matches!(status & 0x7f, 0 | 0x7f)
 }
 
 fn wtermsig(status: i32) -> i32 {
@@ -265,10 +265,15 @@ fn altstack_handler(signal: Signal) {
     let alt_begin = ALT_BEGIN.load();
     let alt_size = ALT_SIZE.load();
     let context = signal.context;
+    // The C checks the address of a local. The signal frame, which the kernel
+    // puts on the stack of the handler, stands for it.
+    assert!(context.0 >= alt_begin && context.0 - alt_begin < alt_size);
     assert_eq!(context.field::<usize>(UC_STACK_SP).load(), alt_begin);
     assert_eq!(context.field::<usize>(UC_STACK_SIZE).load(), alt_size);
     assert_eq!(context.field::<i32>(UC_STACK_FLAGS).load(), 0);
     let queried = UPtr::<[usize; 3]>::new(SCRATCH);
+    // The handler that this one interrupts has used the same memory.
+    queried.store([0; 3]);
     assert_eq!(syscall(SIGALTSTACK, &[0, queried.0]), 0);
     assert_eq!(queried.field::<i32>(SS_FLAGS).load(), SS_ONSTACK);
     assert_eq!(queried.field::<usize>(SS_SP).load(), alt_begin);

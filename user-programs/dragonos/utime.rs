@@ -1,10 +1,10 @@
 //! DragonOS, `utime.cc`: `utime` sets a file's access and modification seconds
 //! and clears its nanoseconds; a null `times` means the current time; a final
-//! symlink is followed to its target while the link's own times are left
-//! alone; a bad `times` pointer fails with `EFAULT` and leaves the file as it
-//! was, whether the pointer is `1`, an unreadable page or one that crosses into
-//! an unreadable page, while an unaligned one works; a null, a missing and an
-//! empty path fail with `EFAULT` and `ENOENT`; and a tmpfs accepts negative
+//! symlink is followed to its target while the link's own mtime and ctime are
+//! left alone; a bad `times` pointer fails with `EFAULT` and leaves the file as
+//! it was, whether the pointer is `1`, an unreadable page or one that crosses
+//! into an unreadable page, while an unaligned one works; a null, a missing and
+//! an empty path fail with `EFAULT` and `ENOENT`; and a tmpfs accepts negative
 //! seconds.
 //! From `utime.cc`.
 #![forbid(unsafe_code)]
@@ -223,8 +223,8 @@ fn final_symlink_updates_target(m: &mut User) {
     assert_eq!(set_times(f.link.0, times.0), 0);
     let after = m.room::<u8>(STAT_SIZE);
     assert_eq!(lstat(f.link.0, after), 0);
-    // Following the link may update its atime; the times that were set on the
-    // link itself must stay.
+    // Following the link may update its atime; the mtime that was set on the
+    // link and its ctime must stay.
     assert_eq!(
         before.field::<i64>(ST_CTIME).load(),
         after.field::<i64>(ST_CTIME).load()

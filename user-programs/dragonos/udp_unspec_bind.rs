@@ -4,11 +4,12 @@
 //! `bind` is not a no-op but `EINVAL`; a port that another socket holds is
 //! `EADDRINUSE` and leaves the socket unbound; an address that is not 0 with
 //! `AF_UNSPEC` is `EAFNOSUPPORT` and leaves the socket as it was; the shortest
-//! length that the protocol accepts comes before the family, so that a short
-//! `AF_INET6` address is `EINVAL` where a long one is `EAFNOSUPPORT`; and the
-//! kernel copies the whole declared address before it looks at the family, so
-//! that an address which ends at a guard page is read as far as it goes, while
-//! one which declares a byte beyond it is `EFAULT`.
+//! length that the protocol accepts comes before the family, so that on an
+//! `AF_INET6` socket an `AF_UNSPEC` address of less than 24 bytes is `EINVAL`
+//! where a longer one is `EAFNOSUPPORT`; and the kernel copies the whole
+//! declared address before it looks at the family, so that an address which
+//! ends at a guard page is read as far as it goes, while one which declares a
+//! byte beyond it is `EFAULT`.
 //! From `udp_unspec_bind.cc`.
 #![forbid(unsafe_code)]
 
@@ -19,7 +20,7 @@ const CLOSE: usize = 3;
 const MMAP: usize = 9;
 const MPROTECT: usize = 10;
 const MUNMAP: usize = 11;
-const NANOSLEEP: usize = 35;
+const CLOCK_NANOSLEEP: usize = 230;
 const SOCKET: usize = 41;
 const CONNECT: usize = 42;
 const SENDTO: usize = 44;
@@ -306,7 +307,7 @@ fn ipv4_allocates_real_port_and_receives(m: &mut User) {
         {
             break;
         }
-        syscall(NANOSLEEP, &[pause.0, 0]);
+        syscall(CLOCK_NANOSLEEP, &[0, 0, pause.0, 0]);
     }
     assert_eq!(value.load(), b'U');
 

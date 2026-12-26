@@ -3,8 +3,9 @@
 //! `mprotect` splits and a partial `munmap`; a `MAP_FIXED` replacement and one
 //! that must fail; the data limit with `brk`; what a fork keeps; a thread's view
 //! of the same address space; a snapshot at EOF that refreshes after a rewind;
-//! `VmPeak` across growth, `mremap` and `MADV_DONTFORK`; and the `stat` and
-//! `statm` of a thread whose leader has exited.
+//! `VmPeak` across growth, `mremap` and `MADV_DONTFORK`; the `stat` and `statm`
+//! of a thread whose leader has exited; and the three files of a process that
+//! execs and exits.
 //! From `process/proc_vm_size.cc`.
 #![forbid(unsafe_code)]
 
@@ -21,10 +22,13 @@ const MUNMAP: usize = 11;
 const BRK: usize = 12;
 const MREMAP: usize = 25;
 const MADVISE: usize = 28;
-const NANOSLEEP: usize = 35;
+const CLOCK_NANOSLEEP: usize = 230;
+const EXECVE: usize = 59;
 const EXIT: usize = 60;
 const WAIT4: usize = 61;
+const KILL: usize = 62;
 const GETTID: usize = 186;
+const WAITID: usize = 247;
 const OPENAT: usize = 257;
 const PIPE2: usize = 293;
 const PRLIMIT64: usize = 302;
@@ -45,6 +49,20 @@ const RLIMIT_DATA: usize = 2;
 const RLIMIT_AS: usize = 9;
 const POLLIN: usize = 1;
 const SEEK_SET: usize = 0;
+const SIGKILL: usize = 9;
+const P_PID: usize = 1;
+const WEXITED: usize = 4;
+const WNOWAIT: usize = 0x100_0000;
+const CLD_EXITED: i32 = 1;
+
+/// `siginfo_t` of a child that exited: its size, `si_code` and `si_status`.
+const SIGINFO_SIZE: usize = 128;
+const SI_CODE: usize = 8;
+const SI_STATUS: usize = 24;
+
+/// The flags of a process in `/proc/<pid>/stat`.
+const PF_EXITING: u64 = 0x4;
+const PF_FORKNOEXEC: u64 = 0x40;
 
 const EINTR: isize = 4;
 const EINVAL: isize = 22;
@@ -77,9 +95,9 @@ fn is_space(byte: u8) -> bool {
     matches!(byte, b' ' | b'\t' | b'\n' | b'\r' | 0x0b | 0x0c)
 }
 
-/// `while (*field == ' ' || *field == '\t') ++field;`
+/// `while (*field == ' ') ++field;`
 fn skip_spaces(p: UPtr<u8>, at: &mut usize) {
-    while *at < CAP && (p.at(*at).load() == b' ' || p.at(*at).load() == b'\t') {
+    while *at < CAP && p.at(*at).load() == b' ' {
         *at += 1;
     }
 }
@@ -146,8 +164,8 @@ fn parse_u64(p: UPtr<u8>, at: usize) -> (Option<u64>, usize) {
     let mut value = 0u64;
     while i < CAP && p.at(i).load().is_ascii_digit() {
         value = value
-            .wrapping_mul(10)
-            .wrapping_add((p.at(i).load() - b'0') as u64);
+            .saturating_mul(10)
+            .saturating_add((p.at(i).load() - b'0') as u64);
         i += 1;
     }
     if i == start {
@@ -194,6 +212,27 @@ fn parse_vm_field(p: UPtr<u8>, key: &[u8]) -> Option<usize> {
 
 fn parse_vm_size(p: UPtr<u8>) -> Option<usize> {
     parse_vm_field(p, b"VmSize:")
+}
+
+/// `ParseStatFlags`: field 9 of `/proc/<pid>/stat`.
+fn parse_stat_flags(p: UPtr<u8>) -> Option<u64> {
+    let mut at = find_last_byte(p, b')')? + 1;
+    // Field 3 is a character, fields 4-8 are signed numbers.
+    skip_ws(p, &mut at);
+    if p.at(at).load() == 0 {
+        return None;
+    }
+    at += 1;
+    for _ in 4..9 {
+        skip_ws(p, &mut at);
+        if p.at(at).load() == b'-' {
+            at += 1;
+        }
+        let (value, end) = parse_u64(p, at);
+        value?;
+        at = end;
+    }
+    parse_u64(p, at).0
 }
 
 /// `ParseStatSize`: field 23 of `/proc/<pid>/stat`.
@@ -472,30 +511,36 @@ fn matches_stat_and_statm(b: Buffers) {
 /// The `expect_text` of `StatmTextCountsMainElfCodeSpan`: the seven fields of
 /// `/proc/self/statm`. The equality with the executable's page span is left out:
 /// a Rust program linked into the kernel has no auxiliary vector and no ELF
-/// program headers to count.
-fn expect_statm_text(b: Buffers) {
+/// program headers to count. Returns the field that the C compares with it, the
+/// size of the code.
+fn expect_statm_text(b: Buffers) -> u64 {
     put_bytes(b.path, b"/proc/self/statm");
     assert!(read_file(b.path, b.data, 256));
     let mut at = 0;
-    for _ in 0..7 {
+    let mut fields = [0; 7];
+    for field in &mut fields {
         let (value, end) = parse_u64(b.data, at);
         assert!(value.is_some(), "sscanf read fewer than seven fields");
+        *field = value.unwrap();
         at = end;
     }
     skip_ws(b.data, &mut at);
     assert_eq!(b.data.at(at).load(), 0, "the %c of sscanf must not match");
+    fields[3]
 }
 
 /// `ProcVmSize.StatmTextCountsMainElfCodeSpan`.
 fn statm_text_counts_main_elf_code_span(b: Buffers) {
     assert!(PAGE > 0);
-    expect_statm_text(b);
+    let text = expect_statm_text(b);
+    assert!(text > 0);
     let extra_code = Mapping::new(PAGE);
     assert_eq!(
         syscall(MPROTECT, &[extra_code.ptr, PAGE, PROT_READ | PROT_EXEC]),
         0
     );
-    expect_statm_text(b);
+    // The executable is the same, whatever else is executable.
+    assert_eq!(expect_statm_text(b), text);
 }
 
 /// `ProcVmSize.UntouchedMappingsSplitsAndPartialUnmap`.
@@ -646,7 +691,7 @@ fn thread_shares_address_space_view(m: &mut User, b: Buffers) {
         let thread_size = if ok { parse_vm_size(b.text) } else { None };
         ok = thread_size.is_some();
         let process_size = if ok { vm_size(b, 0) } else { None };
-        ok = process_size == thread_size;
+        ok = ok && process_size == thread_size;
         result.store(ok as u32);
     });
     thread.join();
@@ -657,6 +702,8 @@ fn thread_shares_address_space_view(m: &mut User, b: Buffers) {
 fn snapshot_stays_at_eof_and_rewind_refreshes(b: Buffers) {
     put_bytes(b.path, b"/proc/self/status");
     let fd = ok(syscall(OPENAT, &[AT_FDCWD as usize, b.path.0, O_RDONLY, 0]));
+    // The buffer still holds the text that the thread read.
+    b.data.store(0);
     assert!(read_fd(fd, b.data, CAP));
     let before = parse_vm_size(b.data);
     assert!(before.is_some());
@@ -919,7 +966,7 @@ fn live_thread_statm_survives_leader_exit(m: &mut User, b: Buffers) {
             }
         }
         if !exited {
-            syscall(NANOSLEEP, &[sleep_spec.0, 0]);
+            syscall(CLOCK_NANOSLEEP, &[0, 0, sleep_spec.0, 0]);
         }
     }
     assert!(exited);
@@ -965,6 +1012,124 @@ fn live_thread_statm_survives_leader_exit(m: &mut User, b: Buffers) {
     syscall(CLOSE, &[report0 as usize]);
 }
 
+/// `ProcVmSize.StatusTracksExecAndOmitsMemoryAfterExit`. The C execs its own
+/// binary, which runs `ExecHelper` then; here that is a program of its own,
+/// proc_vm_size_exec.rs.
+fn status_tracks_exec_and_omits_memory_after_exit(m: &mut User, b: Buffers) {
+    let report = m.room::<i32>(2);
+    assert_eq!(syscall(PIPE2, &[report.0, 0]), 0);
+    let control = m.room::<i32>(2);
+    assert_eq!(syscall(PIPE2, &[control.0, 0]), 0);
+    let [report_read, report_write] = [0, 1].map(|i| report.at(i).load() as usize);
+    let [control_read, control_write] = [0, 1].map(|i| control.at(i).load() as usize);
+
+    let event = m.room::<u8>(8);
+    let go = m.value(1u8);
+    let tid = m.room(1);
+    let memory = *m;
+    let child = fork_tid(tid, move || {
+        let mut m = memory;
+        syscall(CLOSE, &[report_read]);
+        syscall(CLOSE, &[control_write]);
+        let _old_mapping = Mapping::new(64 << 20);
+        assert!(transfer(report_write, go, 1, true, event));
+        assert!(transfer(control_read, go, 1, false, event));
+
+        let path = m.str("/bin/proc_vm_size_exec");
+        let option = m.str("--proc-vm-size-exec");
+        let report_arg = m.room::<u8>(32);
+        put_path_one(report_arg, b"", report_write, b"");
+        let control_arg = m.room::<u8>(32);
+        put_path_one(control_arg, b"", control_read, b"");
+        let argv = m.value([path, option, report_arg.0, control_arg.0, 0]);
+        let search = m.str("PATH=/bin:/usr/bin");
+        let home = m.str("HOME=/root");
+        let envp = m.value([search, home, 0]);
+        let result = syscall(EXECVE, &[path, argv.0, envp.0]);
+        panic!("execve: {}", -result)
+    });
+    assert!(child >= 0);
+    let child = child as usize;
+
+    assert!(transfer(report_read, go, 1, false, event));
+    put_path_one(b.path, b"/proc/", child, b"/status");
+    let status = ok(syscall(OPENAT, &[AT_FDCWD as usize, b.path.0, O_RDONLY, 0]));
+    let old_snapshot = snapshot(b, child);
+    assert!(old_snapshot.is_some());
+    let old_snapshot = old_snapshot.unwrap();
+    put_path_one(b.path, b"/proc/", child, b"/stat");
+    assert!(read_file(b.path, b.data, CAP));
+    let flags = parse_stat_flags(b.data);
+    assert!(flags.is_some());
+    assert_eq!(flags.unwrap() & (PF_FORKNOEXEC | PF_EXITING), PF_FORKNOEXEC);
+    let stat_fd = syscall(OPENAT, &[AT_FDCWD as usize, b.path.0, O_RDONLY, 0]);
+    put_path_one(b.path, b"/proc/", child, b"/statm");
+    let statm_fd = syscall(OPENAT, &[AT_FDCWD as usize, b.path.0, O_RDONLY, 0]);
+    let stat_fd = ok(stat_fd);
+    let statm_fd = ok(statm_fd);
+    assert!(transfer(control_write, go, 1, true, event));
+
+    // The files that were opened before the exec show the new address space.
+    let expected = m.room::<[usize; 2]>(1);
+    assert!(transfer(report_read, expected.field(0), 16, false, event));
+    let [expected_size, expected_peak] = expected.load();
+    assert!(read_fd(status, b.data, CAP));
+    let observed = parse_vm_size(b.data);
+    assert!(observed.is_some());
+    assert_eq!(observed.unwrap(), expected_size);
+    let peak = parse_vm_field(b.data, b"VmPeak:");
+    assert!(peak.is_some());
+    let peak = peak.unwrap();
+    assert_eq!(peak, expected_peak);
+    assert!(peak >= expected_size);
+    assert!(peak < old_snapshot.peak);
+    assert!(read_fd(stat_fd, b.data, CAP));
+    let flags = parse_stat_flags(b.data);
+    assert!(flags.is_some());
+    assert_eq!(flags.unwrap() & (PF_FORKNOEXEC | PF_EXITING), 0);
+    let observed = parse_stat_size(b.data);
+    assert!(observed.is_some());
+    assert_eq!(observed.unwrap(), expected_size);
+    assert!(read_fd(statm_fd, b.data, CAP));
+    let observed = parse_statm_size(b.data);
+    assert!(observed.is_some());
+    assert_eq!(observed.unwrap(), expected_size);
+    assert!(transfer(control_write, go, 1, true, event));
+
+    // The process has exited, and nobody has waited for it: it has no memory.
+    let info = m.room::<u8>(SIGINFO_SIZE);
+    assert_eq!(
+        syscall(WAITID, &[P_PID, child, info.0, WEXITED | WNOWAIT, 0]),
+        0
+    );
+    assert_eq!(info.field::<i32>(SI_CODE).load(), CLD_EXITED);
+    assert_eq!(info.field::<i32>(SI_STATUS).load(), 0);
+    put_path_one(b.path, b"/proc/", child, b"/status");
+    assert!(read_file(b.path, b.data, CAP));
+    assert!(parse_vm_size(b.data).is_none());
+    put_path_one(b.path, b"/proc/", child, b"/stat");
+    assert!(read_file(b.path, b.data, CAP));
+    let flags = parse_stat_flags(b.data);
+    assert!(flags.is_some());
+    assert_eq!(flags.unwrap() & (PF_FORKNOEXEC | PF_EXITING), PF_EXITING);
+    let observed = parse_stat_size(b.data);
+    assert!(observed.is_some());
+    assert_eq!(observed.unwrap(), 0);
+    put_path_one(b.path, b"/proc/", child, b"/statm");
+    assert!(read_file(b.path, b.data, CAP));
+    assert!(b.data.holds(b"0 0 0 0 0 0 0\n\0"));
+
+    syscall(CLOSE, &[statm_fd]);
+    syscall(CLOSE, &[stat_fd]);
+    syscall(CLOSE, &[status]);
+    syscall(KILL, &[child, SIGKILL]);
+    while syscall(WAIT4, &[child, 0, 0, 0]) == -EINTR {}
+    syscall(CLOSE, &[control_write]);
+    syscall(CLOSE, &[control_read]);
+    syscall(CLOSE, &[report_write]);
+    syscall(CLOSE, &[report_read]);
+}
+
 pub fn main() {
     let mut m = User::new(0x10000);
     let b = Buffers {
@@ -987,5 +1152,6 @@ pub fn main() {
     fork_peak_starts_at_copied_mappings_excluding_dontfork(&mut m, b);
     stat_and_statm_snapshots_refresh_after_rewind(b);
     live_thread_statm_survives_leader_exit(&mut m, b);
+    status_tracks_exec_and_omits_memory_after_exit(&mut m, b);
     exit_group(0)
 }

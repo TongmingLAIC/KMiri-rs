@@ -7,10 +7,11 @@
 //! `EADDRINUSE`, an unknown leave is `EADDRNOTAVAIL`, an unknown interface is
 //! `ENODEV` on a join and `EADDRNOTAVAIL` on a drop, a unicast address is
 //! `EINVAL`, and a request shorter than the structure is `EINVAL` without
-//! reading beyond the bytes that it declares. A request whose structure ends
-//! before a guard page is accepted even when the declared length reaches
-//! beyond it, while one whose structure crosses into it is `EFAULT`. Sockets
-//! hold independent memberships, and the output interface is not a membership.
+//! reading beyond its first four bytes, even where it declares more. A request
+//! whose structure ends before a guard page is accepted even when the declared
+//! length reaches beyond it, while one whose structure crosses into it is
+//! `EFAULT`. Sockets hold independent memberships, and the output interface is
+//! not a membership.
 //! From `udp_ipv6_multicast.cc`.
 #![forbid(unsafe_code)]
 
@@ -66,7 +67,8 @@ const IFREQ_IFINDEX: usize = 16;
 const IPV6_MREQ_SIZE: usize = 20;
 const IPV6MR_INTERFACE: usize = 16;
 // `struct group_req`: `gr_interface` at 0, `gr_group` at 8, a
-// `struct sockaddr_in6`; 136 bytes.
+// `struct sockaddr_storage` that the test fills in as a `sockaddr_in6`; 136
+// bytes.
 const GROUP_REQ_SIZE: usize = 136;
 const GR_INTERFACE: usize = 0;
 const GR_GROUP: usize = 8;

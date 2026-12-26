@@ -1,11 +1,11 @@
 //! DragonOS, `unix_close_record_reset.cc`: closing the receiving end of a Unix
 //! socket that still has unread records leaves one pending error on the other
-//! end. `poll` reports `POLLERR` unless the head of the queue is one empty
-//! record, `SO_ERROR` and a `recv` both consume that one `ECONNRESET`, and
-//! after it EOF is stable: `recv` keeps returning 0 and `SO_ERROR` stays 0. The
-//! cases cover a `socketpair` and a bound listener, `SOCK_SEQPACKET` and
-//! `SOCK_STREAM`, records of length 0 and 1, an `SCM_RIGHTS` record, a consumed
-//! head, and both ways of observing the error.
+//! end. `poll` reports `POLLERR` unless the queue is empty or holds nothing but
+//! one empty record, `SO_ERROR` and a `recv` both consume that one
+//! `ECONNRESET`, and after it EOF is stable: `recv` keeps returning 0 and
+//! `SO_ERROR` stays 0. The cases cover a `socketpair` and a bound listener,
+//! `SOCK_SEQPACKET` and `SOCK_STREAM`, records of length 0 and 1, an
+//! `SCM_RIGHTS` record, a consumed head, and both ways of observing the error.
 //! From `unix_close_record_reset.cc`.
 #![forbid(unsafe_code)]
 

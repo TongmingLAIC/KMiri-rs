@@ -328,8 +328,11 @@ fn errors_and_legacy_entry_points(m: &mut User) {
 /// `Fchmodat2Test.ReadonlyMountRejectsPathAndEmptyPath`.
 fn readonly_mount_rejects_path_and_empty_path(m: &mut User) {
     let f = set_up(m);
-    let shared = syscall(UNSHARE, &[CLONE_NEWNS]);
-    assert_eq!(shared, 0, "unshare failed: errno={}", -shared);
+    if syscall(UNSHARE, &[CLONE_NEWNS]) != 0 {
+        // `GTEST_SKIP`; `TearDown` still runs.
+        tear_down(&f);
+        return;
+    }
     let root = m.str("/");
     let made = syscall(MOUNT, &[0, root, 0, MS_REC | MS_PRIVATE, 0]);
     assert_eq!(made, 0, "mount failed: errno={}", -made);
