@@ -32,9 +32,10 @@ Options:
   --occurrence N    inject when the point is reached for the Nth time
                     (default 1)
   --source S        the interrupt: `timer` (the default; it falls at a point
-                    only while the timer is on), `ipi` (only with --hold: one
-                    that no CPU sent cannot arrive) or the number of a
-                    device's interrupt line
+                    only while the timer is on), `ipi` or the number of a
+                    device's interrupt line. The last two only with --hold: an
+                    IPI that no CPU sent and an interrupt that no device raised
+                    cannot arrive
   --hold            hold the machine's own interrupts of that source back
                     until the point is reached (`mode = "hold"`)
   --max-hold-steps N   with --hold: give up holding after N steps
@@ -113,6 +114,8 @@ def main():
     args = ap.parse_args()
     if args.source == "ipi" and not args.hold:
         ap.error("--source ipi needs --hold: an IPI that no CPU sent cannot arrive")
+    if isinstance(args.source, int) and not args.hold:
+        ap.error(f"--source {args.source} needs --hold: an interrupt that no device raised cannot arrive")
     out = os.path.abspath(args.out)
     os.makedirs(out + "/runs")
     base = open(args.toml).read()
