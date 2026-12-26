@@ -5,6 +5,7 @@ Programs that a kernel under test runs in user mode. A program is a safe Rust fu
 - `kmiri-user/`: the library that programs are written with: system calls, user memory, processes, threads and signal handlers. A local of a program is not user memory; the kernel gets addresses of `User` memory alone. Under KMiri the library uses the six instructions for user programs (`kern_miri_u_*`, `src/shims/kmiri_user_flow.rs` in KMiri).
 - `asterinas/`, `dragonos/`, `tock/`: the programs, by the kernel that they are for.
 - `programs.tsv`: how each is started, for the first two.
+- `stops.tsv`: the programs that do not run to their end under KMiri, because KMiri reports undefined behavior in the kernel of the submodule on their way: where it is and the upstream report. `run.sh` exits with 3 when a program stops there, and with 1 when it fails in any other way.
 - `build.sh`, `run.sh`: see their first lines.
 - `PROGRAM.toml`, beside a program: what it needs of the machine besides, such as an interrupt at a place in the program. A program that waits for interrupts while it computes loops a few times, and `[[irq.inject]]` names the round in which the interrupt comes.
 - `asterinas.toml`: the machine for Asterinas. That of DragonOS is `tools/kmiri/kmiri-program.toml` in its tree. The last 4 MiB of the memory are reserved: the stacks of the programs lie there.

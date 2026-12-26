@@ -54,14 +54,15 @@ alone() {
     link "$OUT/src/alone.rs" "$2"
 }
 
-ARGS=() MODS= EXECS=
+ARGS=() EXECUTABLES=() MODS= EXECS=
 if [ "$FILES" != - ]; then
     for f in $FILES; do # FILE=PROGRAM
+        mkdir -p "$(dirname "$OUT/files/${f%%=*}")"
         alone "$KERNEL/${f#*=}" "$OUT/files/${f%%=*}"
         ENTRY=$(readelf -h "$OUT/files/${f%%=*}" | awk '/Entry point/ { print $4 }')
         MODS+="#[path = \"$HERE/$KERNEL/${f#*=}.rs\"]"$'\n'"mod ${f#*=};"$'\n'
         EXECS+=", ${f#*=}::main => $ENTRY"
-        ARGS+=("${f%%=*}=$OUT/files/${f%%=*}")
+        EXECUTABLES+=("${f%%=*}=$OUT/files/${f%%=*}")
     done
 fi
 [ -z "$STRACE" ] || { alone "$PROGRAM" "$OUT/init"; exit; }
@@ -92,7 +93,7 @@ if [ "$KERNEL" = asterinas ]; then
         for d in bin etc exfat ext2 proc sys test "${DIR#/}"; do ARGS+=("$d/="); done
         for f in "$ETC"/*; do ARGS+=("etc/${f##*/}=$f"); done
     fi
-    python3 "$HERE/mkcpio.py" "$OUT/initrd.cpio" "${ARGS[@]}" init="$OUT/init"
+    python3 "$HERE/mkcpio.py" "$OUT/initrd.cpio" "${ARGS[@]}" "${EXECUTABLES[@]}" init="$OUT/init"
     # PROGRAM.toml: what the program needs of the machine besides.
     cat "$HERE/asterinas.toml" $(ls "$HERE/$PROGRAM.toml" 2> /dev/null) > "$OUT/kmiri.toml"
 fi
