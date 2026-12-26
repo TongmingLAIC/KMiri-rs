@@ -15,6 +15,10 @@ one function, each in a run of its own:
    location, how often the injection fired, the outcome (`ok`, `ub`, `panic`,
    `unsupported`, `machine`, `timeout`) and the first line of the report.
 
+With --fork the runs of step 2 are branches of one run, which starts each where
+the interrupt is due (`[snapshot] each_inject`, kmiri/src/snapshot.rs), so what
+comes before the point runs once. The outcomes are the same.
+
 That covers every way a single interrupt can fall into the function on the
 path this program takes. It says nothing about other paths or about two
 interrupts.
@@ -44,10 +48,13 @@ Options:
   --cmd CMD         the shell command a run is, in the copy of DIR, with
                     $KMIRI_TOML the config of the run and $KMIRI_FLAGS the
                     flags (default: an Asterinas test, `cargo osdk miri test`)
+  --fork            one run that forks at each point, instead of one from the
+                    start for each: faster, needs Linux. A log then begins at
+                    the point; what comes before is in OUT_DIR/fork.log
   -j N              runs at a time (default 4)
-  --timeout SECS    for one run (default 1200)
+  --timeout SECS    for one run (default 1200); with --fork, for each branch
 """
-import argparse, os, re, shutil, subprocess, sys, threading
+import argparse, os, re, shutil, signal, subprocess, sys, threading
 from collections import Counter
 
 ASTERINAS_CMD = ('OSDK_LOCAL_DEV=1 MIRIFLAGS="-Zkmiri-toml=$KMIRI_TOML '
@@ -95,6 +102,52 @@ def outcome(rc, log_path):
     return injected, "ok", ""
 
 
+def fork(args, workdir, out, base, entries):
+    """One run in which each of `entries`, `[[irq.inject]]` tables, is a branch. The outcomes."""
+    branches = out + "/runs"
+    toml_path = out + "/fork.toml"
+    open(toml_path, "w").write(
+        base + "".join(entries) + f'\n[snapshot]\neach_inject = true\ndir = "{branches}"\n'
+        f"jobs = {args.j}\ntimeout_secs = {args.timeout}\n")
+    rounds = len(entries) // args.j + 2
+    env = dict(os.environ, KMIRI_TOML=toml_path, KMIRI_FLAGS=args.flags)
+    timed_out = False
+    with open(out + "/fork.log", "wb") as log:
+        p = subprocess.Popen(args.cmd, shell=True, cwd=workdir, env=env, stdout=log,
+                             stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            p.wait(args.timeout * rounds)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+        finally:
+            # All that the command started, or it goes on and forks.
+            if p.poll() is None:
+                os.killpg(p.pid, signal.SIGKILL)
+                p.wait()
+    exits = {}
+    if os.path.exists(branches + "/results.tsv"):
+        for line in open(branches + "/results.tsv").read().splitlines()[1:]:
+            name, status = line.split("\t")[:2]
+            exits[name] = int(status) if status.isdigit() else None if status == "timeout" else status
+    # A run that is out of time did not get to the end, nor did the branches it still had.
+    if timed_out:
+        exits.setdefault("base", None)
+    log = open(out + "/fork.log", errors="replace").read()
+    results = []
+    for i in range(len(entries)):
+        name = f"inject-{i}"
+        if name in exits:
+            results.append(outcome(exits[name], f"{branches}/{name}.log"))
+        elif timed_out and os.path.exists(f"{branches}/{name}.log"):
+            results.append(outcome(None, f"{branches}/{name}.log"))
+        elif "base" in exits and (timed_out or f"branch={name} action=not-reached\n" in log):
+            # The point is not reached: such a run is the one that forks, without any branch.
+            results.append(outcome(exits["base"], out + "/fork.log"))
+        else:
+            sys.exit(f"the run that forks failed, see {out}/fork.log")
+    return results
+
+
 def main():
     ap = argparse.ArgumentParser(usage=__doc__, add_help=False)
     ap.add_argument("out")
@@ -107,6 +160,7 @@ def main():
     ap.add_argument("--exact", action="store_true")
     ap.add_argument("--max-hold-steps", type=int)
     ap.add_argument("--points")
+    ap.add_argument("--fork", action="store_true")
     ap.add_argument("--flags", default="-Zmiri-tree-borrows")
     ap.add_argument("--cmd", default=ASTERINAS_CMD)
     ap.add_argument("-j", type=int, default=4)
@@ -119,14 +173,18 @@ def main():
     out = os.path.abspath(args.out)
     os.makedirs(out + "/runs")
     base = open(args.toml).read()
+    if args.fork and re.search(r"(?m)^\s*\[\[irq\.inject\]\]", base):
+        sys.exit(f"--fork: {args.toml} has `[[irq.inject]]` entries of its own")
 
     source = os.path.abspath(args.dir)
     copies = []
 
     def copy(name):
         dst = f"{source}.sweep-{name}"
+        # Fails if it is there: another sweep may be using it.
+        os.mkdir(dst)
         copies.append(dst)
-        shutil.copytree(source, dst, symlinks=True,
+        shutil.copytree(source, dst, symlinks=True, dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns("target", "miri_debugger.log"))
         # Miri writes this log into its working directory, gigabytes per run.
         os.symlink("/dev/null", dst + "/miri_debugger.log")
@@ -173,6 +231,11 @@ def main():
         ("source", args.source if isinstance(args.source, int) else f'"{args.source}"'),
         ("mode", '"hold"' if args.hold else None), ("max_hold_steps", args.max_hold_steps),
     ) if v is not None)
+
+    def entry(block, stmt):
+        return (f'\n[[irq.inject]]\nfunction = "{args.function}"\nblock = {block}\n'
+                f"statement = {stmt}\n" + inject)
+
     results, lock, todo = {}, threading.Lock(), list(points)
 
     def worker(index):
@@ -184,21 +247,26 @@ def main():
                 block, stmt = todo.pop(0)
             name = f"b{block}-s{stmt}"
             toml_path = f"{out}/runs/{name}.toml"
-            open(toml_path, "w").write(
-                base + f'\n[[irq.inject]]\nfunction = "{args.function}"\nblock = {block}\n'
-                       f"statement = {stmt}\n" + inject)
+            open(toml_path, "w").write(base + entry(block, stmt))
             rc = run(args, workdir, toml_path, f"{out}/runs/{name}.log")
             with lock:
                 results[(block, stmt)] = outcome(rc, f"{out}/runs/{name}.log")
                 print(f"{name}: {results[(block, stmt)][1]}", flush=True)
 
-    threads = [threading.Thread(target=worker, args=(i,)) for i in range(min(args.j, len(points)))]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
-    for dst in copies:
-        shutil.rmtree(dst)
+    try:
+        if args.fork and points:
+            outcomes = fork(args, copy("fork"), out, base, [entry(*p) for p in points])
+            results = dict(zip(points, outcomes))
+        else:
+            threads = [threading.Thread(target=worker, args=(i,))
+                       for i in range(min(args.j, len(points)))]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+    finally:
+        for dst in copies:
+            shutil.rmtree(dst)
 
     with open(out + "/results.tsv", "w") as f:
         f.write("block\tstatement\tsource\tinjected\toutcome\treport\n")
