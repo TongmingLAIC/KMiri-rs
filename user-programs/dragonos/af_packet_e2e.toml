@@ -1,0 +1,10 @@
+# The test needs veth1 and veth2, which the kernel makes with this parameter, as in
+# a native run of the tests (tools/run-qemu.sh).
+cmdline = "console=/dev/hvc0 dragonos.net_test_fixtures"
+
+# It also looks for a network card, as eth0 and so on. The card has no peer: the
+# frames that the kernel sends are dropped, and none arrive.
+[[virtio_net]]
+base_addr = 0x1000_2000
+irq = 2
+peer = "none"

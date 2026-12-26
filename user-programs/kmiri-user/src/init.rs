@@ -62,6 +62,17 @@ pub fn asterinas(dir: &str) {
     assert_eq!(syscall(CHDIR, &[dir]), 0);
 }
 
+/// Mounts a `tmpfs` on `/tmp`, as `/etc/init.d/rcS` of an installed DragonOS does.
+/// `size=1g` is what the default, half of the memory, gives on the machine of the
+/// native runs, which has 2 GiB.
+pub fn dragonos_tmp() {
+    let mut m = User::new(0x1000);
+    let (tmp, tmpfs) = (m.str("/tmp"), m.str("tmpfs"));
+    syscall(MKDIR, &[tmp, 0o755]);
+    let size = m.str("size=1g");
+    assert_eq!(syscall(MOUNT, &[tmpfs, tmp, tmpfs, 0, size]), 0);
+}
+
 /// Brings the network cards of DragonOS up (`eth0` to `eth20`). In an installed
 /// system its script `dragon-network` does this, with `ip link set dev .. up`.
 pub fn dragonos_network() {
