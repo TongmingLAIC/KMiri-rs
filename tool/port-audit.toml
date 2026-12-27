@@ -19,7 +19,7 @@
 # `match` (regex searched in the marker line and the 11 lines after it; `\A`
 # is the start of the marker line), class (switch / realarch / hook / cut /
 # test / lint), id, why. The rules name the kernel's own functions and files, not
-# KMiri's instructions: only the arch layer and the entry may name those.
+# KMiri's instructions: only the arch layer may name those.
 #
 # A plain change ([[plain]], first match wins): kernel, path (glob or list),
 # why. Code outside the arch layer that the fork changed without a marker, so

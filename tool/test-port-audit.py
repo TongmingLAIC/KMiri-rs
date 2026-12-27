@@ -26,7 +26,7 @@ why = "calls the hooks"
 """
 PORT = {
     "arch/kmiri/hooks.rs": "fn kern_miri_pool_born();\n",
-    "boards/kmiri/main.rs": "fn main() { miri_asm!(\"power.off\") }\n",
+    "boards/kmiri/main.rs": "fn main() { crate::arch::kmiri::power_off() }\n",
     "docs/port.md": "`kern_miri_pool_born`\n",
     "src/hooks.rs": "#[cfg(miri)]\nuse crate::arch::hooks::*;\n",
     "src/alloc.rs": "fn alloc() { hooks::block_created(); }\n",
@@ -64,10 +64,22 @@ def run(changes, upstream={}):
 
 
 def main():
-    # The port layer, the board and the documents may name KMiri's instructions.
+    # The architecture layer may name KMiri's instructions, the board that layer, and the documents all.
     assert run({}) == (0, []), run({})
+    # The board may not name the instructions.
+    rc, bad = run({"boards/kmiri/main.rs": "fn kern_miri_timer_set();\n"})
+    assert rc == 1 and bad == ["k boards/kmiri/main.rs:1  fn kern_miri_timer_set();"], bad
+    # Nor may a patch of a library, C or assembly, wherever it is.
+    patch = ("--- /dev/null\n+++ b/src/miri.rs\n@@ -0,0 +1,4 @@\n+extern \"Rust\" {\n"
+             "+    fn kmiri_console_write(ptr: *const u8, len: usize);\n+    fn kern_miri_power_off(code: u32) -> !;\n+}\n")
+    rc, bad = run({"build/patches/lib/001-kmiri.patch": patch, "src/a.c": "void kern_miri_x(void);\n",
+                   "boards/kmiri/b.S": "call kern_miri_y\n"})
+    assert rc == 1 and bad == ["k boards/kmiri/b.S:1  call kern_miri_y",
+                               "k build/patches/lib/001-kmiri.patch:6  +    fn kern_miri_power_off(code: u32) -> !;",
+                               "k src/a.c:1  void kern_miri_x(void);"], bad
+    assert run({"build/patches/lib/001-kmiri.patch": patch.replace("kern_miri", "kmiri")}) == (0, [])
     # Other code may not: neither the instructions nor the architecture module, nor in a comment.
-    for line in ('miri_asm!("pool.born");', "use crate::arch::miri_asm as asm;", "kern_miri_pool_born();",
+    for line in ("kern_miri_pool_born();", "unsafe { kern_miri_power_off(0) }",
                  "crate::arch::kmiri::hooks::f();", "crate::arch::miri::f();", "crate::arch :: kmiri :: f();",
                  "use crate::arch::{kmiri};", "use crate::{arch::{self, x86::{a}, miri as m}, mm};",
                  "use kport::machine;", "use ::kport::machine;", "::kport::f();", "use kport as k;",
@@ -84,7 +96,7 @@ def main():
     assert rc == 1 and [b.split()[1] for b in bad] == ["build/b.rs:1", "lib/old.rs:1", "src/alloc.rs:1", "tests/t.rs:1"], bad
     # A user's colors do not hide anything, and the board's tests belong to the board.
     os.environ.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="color.ui", GIT_CONFIG_VALUE_0="always")
-    rc, bad = run({"src/alloc.rs": "// kern_miri_x\n", "boards/kmiri/tests/t.rs": "// kern_miri_t\n"})
+    rc, bad = run({"src/alloc.rs": "// kern_miri_x\n", "boards/kmiri/tests/t.rs": "use crate::arch::kmiri;\n"})
     assert rc == 1 and "k src/alloc.rs:1  // kern_miri_x" in bad and len(bad) == 2, bad
     del os.environ["GIT_CONFIG_COUNT"]
     # Names that only look alike.
