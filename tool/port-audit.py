@@ -30,12 +30,12 @@ A line no rule covers and a file no `[[plain]]` entry covers are
 `unclassified`: the run then exits with status 1, so no change slips into the
 table without a decision. So it does if a rule or an entry matches nothing.
 
-Only files that a pattern of the groups arch and entry matches may speak to KMiri.
-Any other `.rs` file, changed by the fork or not, that names one of its
-instructions (`miri_asm`, `kern_miri_*`) or the architecture module
+Only the architecture layer (the group arch) may name KMiri's instructions
+(`kern_miri_*`), and only it and the entry may name the architecture module
 (`arch::kmiri`, `arch::miri`, also in a `use` tree, and for a port in crates of
-its own the crates, `crates` in the config) is an error too, in code as in a
-comment.
+its own the crates, `crates` in the config). Any other source file or patch
+(SOURCES), changed by the fork or not, that does is an error too, in code as in
+a comment.
 Not seen: the module under another name (`use crate::arch as a; a::kmiri`,
 `self::kmiri`, `#[path]`). Its selection in the kernel's `arch/mod.rs` is of that
 kind; it stands under a marker and so in the table, as a switch.
@@ -116,15 +116,21 @@ def added_lines(repo, base, path):
     return out
 
 
-# What names KMiri's instructions or its architecture module; `ARCH_TREE` is the
-# start of a `use` tree that may name the module further in.
-SPEAKS = r"\bkern_miri_|\bmiri_asm\b|\barch\s*::\s*k?miri\b"
+# The files that can hold code: a patch may add some to a library.
+SOURCES = ["*.rs", "*.rs.template", "*.patch", "*.diff", "*.c", "*.h", "*.cc", "*.cpp", "*.hpp", "*.S", "*.s"]
+# What names KMiri's instructions, and what names its architecture module;
+# `ARCH_TREE` is the start of a `use` tree that may name the module further in.
+INSTRUCTION = r"\bkern_miri_|\bmiri_asm\b"
+ARCH_MODULE = r"\barch\s*::\s*k?miri\b"
 ARCH_TREE = re.compile(r"\barch\s*::\s*\{")
 
 
-def spoken(text, crates=()):
-    """The offsets in the source `text` where it names them."""
-    at = {m.start() for m in re.finditer(SPEAKS, text)}
+def spoken(text, crates=(), entry=False):
+    """The offsets in the source `text` where it names them; in the `entry`, the instructions only."""
+    at = {m.start() for m in re.finditer(INSTRUCTION, text)}
+    if entry:
+        return sorted(at)
+    at |= {m.start() for m in re.finditer(ARCH_MODULE, text)}
     if crates:
         name = rf"(?<![\w:])(?:::\s*)?(?:{'|'.join(crates)})\b"
         at |= {m.start() for m in re.finditer(name + r"\s*::", text)}
@@ -140,20 +146,22 @@ def spoken(text, crates=()):
 
 
 def speaks(repo, groups, crates=()):
-    """(path, line number, text) of every line outside the port layer that names them."""
+    """(path, line number, text) of every line that names them and may not."""
     words = [a for w in ("miri", *crates) for a in ("-e", w)]
-    r = subprocess.run(["git", "-C", str(repo), "grep", "--no-color", "-lz", *words, "HEAD", "--", "*.rs"], capture_output=True)
+    r = subprocess.run(["git", "-C", str(repo), "grep", "--no-color", "-lz", *words, "HEAD", "--", *SOURCES],
+                       capture_output=True)
     if r.returncode > 1:
         sys.exit(f"git grep in {repo}: {r.stderr.decode(errors='replace').strip()}")
     out = []
     for name in r.stdout.decode("utf-8", errors="replace").split("\0")[:-1]:
         head, path = name.split(":", 1)
         assert head == "HEAD", name
-        if any(g in ("arch", "entry") and glob_match(path, pats) for pats, g in groups):
+        may = {g for pats, g in groups if glob_match(path, pats)}
+        if "arch" in may:
             continue
         text = git(repo, "show", name)
         lines = text.split("\n")
-        out += [(path, ln, lines[ln - 1].strip()) for ln in sorted({text.count("\n", 0, i) + 1 for i in spoken(text, crates)})]
+        out += [(path, ln, lines[ln - 1].strip()) for ln in sorted({text.count("\n", 0, i) + 1 for i in spoken(text, crates, "entry" in may)})]
     return out
 
 
@@ -296,7 +304,7 @@ def main():
     if bad:
         print(f"\n{len(bad)} change(s) to decide in {a.config}:", *bad, sep="\n  ", file=sys.stderr)
     if spoke:
-        print(f"\n{len(spoke)} line(s) outside the port layer that name KMiri:", *spoke, sep="\n  ", file=sys.stderr)
+        print(f"\n{len(spoke)} line(s) that name KMiri's instructions or architecture module and may not:", *spoke, sep="\n  ", file=sys.stderr)
     return 1 if bad or spoke else 0
 
 
