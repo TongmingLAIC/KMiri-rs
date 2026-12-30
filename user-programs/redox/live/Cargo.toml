@@ -1,0 +1,16 @@
+[package]
+name = "redox-console"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "../console.rs"
+
+[dependencies]
+kmiri-user = { path = "../../kmiri-user" }
+redox_syscall = { path = "../../../Redox/syscall" }
+redoxfs-kmiri-service = { path = "../../../Redox/redoxfs/kmiri-service", default-features = false }
+
+[features]
+live = []
