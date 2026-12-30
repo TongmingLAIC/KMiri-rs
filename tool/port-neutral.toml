@@ -168,3 +168,11 @@ kernel = "dragonos"
 path = "kernel/src/arch/kmiri/mod.rs"
 names = ["KmiriPortIOArch", "CurrentPortIOArch"]
 why = "imported as arch::CurrentPortIOArch by kernel/src/driver/acpi/reboot.rs:14 and kernel/src/driver/clocksource/acpi_pm.rs:2"
+
+[kernel.arceos]
+path = "tgoskits"
+layer = ["os/arceos/kmiri/src/*", "memory/ax-alloc/src/buddy_slab/kmiri.rs",
+         "components/axcpu/src/context/kmiri.rs", "components/axcpu/src/interrupt/kmiri.rs",
+         "components/cpu-local/src/register/kmiri.rs", "components/percpu/percpu/src/kmiri.rs"]
+outside = ["os/arceos/kmiri/*.toml", "os/arceos/kmiri/Cargo.lock", "os/arceos/kmiri/.gitignore", "os/arceos/kmiri/*.sh", "os/arceos/kmiri/*.md"]
+native = ["components/axcpu/src/arch/*", "components/cpu-local/src/register/*", "platforms/axplat-dyn/src/*"]

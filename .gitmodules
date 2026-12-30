@@ -42,3 +42,6 @@
 [submodule "x-kernel"]
 	path = x-kernel
 	url = https://github.com/KMiri-rs/x-kernel.git
+[submodule "tgoskits"]
+	path = tgoskits
+	url = https://github.com/KMiri-rs/tgoskits
