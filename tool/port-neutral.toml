@@ -168,3 +168,15 @@ kernel = "dragonos"
 path = "kernel/src/arch/kmiri/mod.rs"
 names = ["KmiriPortIOArch", "CurrentPortIOArch"]
 why = "imported as arch::CurrentPortIOArch by kernel/src/driver/acpi/reboot.rs:14 and kernel/src/driver/clocksource/acpi_pm.rs:2"
+
+[kernel.redox]
+path = "Redox"
+layer = ["src/startup/memory/kmiri.rs", "src/startup/memory/kmiri/*", "rmm/src/kmiri.rs"]
+outside = ["kmiri*.toml", "kmiri.sh"]
+native = ["src/arch/*/*", "src/context/arch/*", "rmm/src/arch/*"]
+
+[[allow]]
+kernel = "redox"
+path = "src/startup/memory/kmiri/smp.rs"
+names = ["empty_cr3"]
+why = "Redox names its idle page table accessor empty_cr3. The port reads the saved physical address and uses RMM for all table operations."
