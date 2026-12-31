@@ -97,6 +97,9 @@ pub fn main() {
         | "scheme/offsets"
         | "scheme/live-offsets"
         | "scheme/disconnect" => scheme_socket(),
+        #[cfg(feature = "original")]
+        "os-test/basic/time/clock_gettime" => original::monotonic(),
+        #[cfg(not(feature = "original"))]
         "os-test/basic/time/clock_gettime" => monotonic(),
         #[cfg(feature = "original")]
         "relibc/sys_mman/mmap" => original::mapping(),
@@ -193,6 +196,7 @@ fn realtime() {
     assert_eq!(failed.unwrap_err().errno, EFAULT);
 }
 
+#[cfg(not(feature = "original"))]
 fn monotonic() {
     let ts = 0x1100;
     assert_eq!(

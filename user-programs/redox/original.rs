@@ -35,6 +35,16 @@ pub fn time() {
     });
 }
 
+pub fn monotonic() {
+    use relibc::header::time::{CLOCK_MONOTONIC, clock_gettime, timespec};
+    relibc::kmiri::with_runtime(|| {
+        let mut ts = timespec::default();
+        ts.tv_nsec = -1;
+        assert_eq!(unsafe { clock_gettime(CLOCK_MONOTONIC, &mut ts) }, 0);
+        assert!(ts.tv_sec >= 0 && (0..1_000_000_000).contains(&ts.tv_nsec));
+    });
+}
+
 pub fn mapping() {
     use kmiri_user::{UPtr, syscall};
     use relibc::header::sys_mman::*;
