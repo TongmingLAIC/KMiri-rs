@@ -42,3 +42,7 @@
 [submodule "x-kernel"]
 	path = x-kernel
 	url = https://github.com/KMiri-rs/x-kernel.git
+[submodule "hubris"]
+	path = hubris
+	url = https://github.com/KMiri-rs/hubris
+	branch = kmiri
