@@ -1,0 +1,125 @@
+--- a/compiler/rustc_const_eval/src/interpret/place.rs
++++ b/compiler/rustc_const_eval/src/interpret/place.rs
+@@ -63,6 +63,19 @@
+ }
+
+ impl<Prov: Provenance> MemPlace<Prov> {
++    pub(super) fn remap_for_snapshot<E>(
++        &mut self,
++        map: &mut impl FnMut(Prov) -> Result<Prov, E>,
++    ) -> Result<(), E> {
++        let (prov, offset) = self.ptr.into_raw_parts();
++        self.ptr = Pointer::new(prov.map(&mut *map).transpose()?, offset);
++        if let MemPlaceMeta::Meta(Scalar::Ptr(ptr, _)) = &mut self.meta {
++            let (prov, offset) = ptr.into_raw_parts();
++            *ptr = Pointer::new(map(prov)?, offset);
++        }
++        Ok(())
++    }
++
+     /// Adjust the provenance of the main pointer (metadata is unaffected).
+     fn map_provenance(self, f: impl FnOnce(Prov) -> Prov) -> Self {
+         MemPlace { ptr: self.ptr.map_provenance(|p| p.map(f)), ..self }
+@@ -115,6 +128,13 @@
+ }
+
+ impl<'tcx, Prov: Provenance> MPlaceTy<'tcx, Prov> {
++    pub(super) fn remap_for_snapshot<E>(
++        &mut self,
++        map: &mut impl FnMut(Prov) -> Result<Prov, E>,
++    ) -> Result<(), E> {
++        self.mplace.remap_for_snapshot(map)
++    }
++
+     /// Produces a MemPlace that works for ZST but nothing else.
+     /// Conceptually this is a new allocation, but it doesn't actually create an allocation so you
+     /// don't need to worry about memory leaks.
+@@ -235,6 +255,22 @@
+         &self.place
+     }
+
++    pub(super) fn remap_return_for_snapshot<E>(
++        &mut self,
++        caller: Option<(usize, usize)>,
++        map: &mut impl FnMut(Prov) -> Result<Prov, E>,
++    ) -> Result<(), E> {
++        match &mut self.place {
++            Place::Ptr(place) => place.remap_for_snapshot(map),
++            Place::Local { locals_addr, .. } => {
++                let (source, target) = caller.expect("a local return place needs its caller");
++                assert_eq!(*locals_addr, source);
++                *locals_addr = target;
++                Ok(())
++            }
++        }
++    }
++
+     /// A place is either an mplace or some local.
+     ///
+     /// Note that the return value can be different even for logically identical places!
+--- a/compiler/rustc_const_eval/src/interpret/stack.rs
++++ b/compiler/rustc_const_eval/src/interpret/stack.rs
+@@ -277,6 +277,63 @@
+ }
+
+ impl<'tcx, Prov: Provenance, Extra> Frame<'tcx, Prov, Extra> {
++    /// Copy a complete stack, starting with the root frame. The machine must
++    /// supply a consistent provenance translation for the copied allocations
++    /// at unchanged virtual addresses, and rebuild its own per-frame state.
++    /// This does not copy allocation contents or install the stack.
++    pub fn try_snapshot_stack<E>(
++        stack: &[Self],
++        mut map: impl FnMut(Prov) -> Result<Prov, E>,
++        mut copy_extra: impl FnMut(&Extra) -> Result<Extra, E>,
++    ) -> Result<Vec<Self>, E> {
++        let mut frames = Vec::with_capacity(stack.len());
++        let mut caller = None;
++        for src in stack {
++            let mut return_place = src.return_place.clone();
++            return_place.remap_return_for_snapshot(caller, &mut map)?;
++            let mut locals = src.locals.clone();
++            for local in &mut locals {
++                let LocalValue::Live(op) = &mut local.value else { continue };
++                let mut remap = |scalar: &mut Scalar<Prov>| -> Result<(), E> {
++                    if let Scalar::Ptr(ptr, _) = scalar {
++                        let (prov, offset) = ptr.into_raw_parts();
++                        *ptr = Pointer::new(map(prov)?, offset);
++                    }
++                    Ok(())
++                };
++                match op {
++                    Operand::Indirect(place) => place.remap_for_snapshot(&mut map)?,
++                    Operand::Immediate(Immediate::Scalar(s)) => remap(s)?,
++                    Operand::Immediate(Immediate::ScalarPair(a, b)) => {
++                        remap(a)?;
++                        remap(b)?;
++                    }
++                    Operand::Immediate(Immediate::Uninit) => {}
++                }
++            }
++            let mut va_list = src.va_list.clone();
++            for arg in &mut va_list {
++                arg.remap_for_snapshot(&mut map)?;
++            }
++            let frame = Self {
++                body: src.body,
++                instance: src.instance,
++                extra: copy_extra(&src.extra)?,
++                return_cont: src.return_cont,
++                return_place,
++                locals,
++                va_list,
++                track_caller_arg: src.track_caller_arg,
++                // Never exit the source frame's tracing span from a copy.
++                tracing_span: SpanGuard::new(),
++                loc: src.loc,
++            };
++            caller = Some((src.locals_addr(), frame.locals_addr()));
++            frames.push(frame);
++        }
++        Ok(frames)
++    }
++
+     /// Get the current location within the Frame.
+     ///
+     /// If this is `Right`, we are not currently executing any particular statement in
