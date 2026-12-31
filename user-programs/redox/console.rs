@@ -8,14 +8,24 @@ use kmiri_user::{UPtr, syscall};
 
 // Compile the same Redox platform conversions as relibc. Only the transport
 // below knows how to copy Rust data into the bootstrap user mapping.
+#[cfg_attr(feature = "original", allow(dead_code))]
 #[path = "../../Redox/relibc/src/platform/redox/calls.rs"]
 mod calls;
 mod ipc;
+#[cfg(feature = "original")]
+mod original;
 pub fn pipe_case() -> bool {
     matches!(option_env!("REDOX_KMIRI_CASE"), Some("relibc/unistd/pipe"))
 }
 
 pub fn client() {
+    #[cfg(feature = "original")]
+    if pipe_case() {
+        original::pipe(true);
+        syscall(0xffff, &[]);
+        panic!("child exit returned");
+    }
+    #[cfg(not(feature = "original"))]
     if pipe_case() {
         assert_eq!(syscall(SYS_CLOSE, &[2]), 0);
         assert_eq!(write(3, b"Hello World!").unwrap(), 12);
@@ -25,6 +35,7 @@ pub fn client() {
     }
     ipc::client();
 }
+pub const ORIGINAL_LIBC: bool = cfg!(feature = "original");
 pub const CLIENT_PC: usize = 0x1050;
 
 pub fn paired() -> bool {
@@ -68,6 +79,9 @@ fn write(fd: i32, bytes: &[u8]) -> ::syscall::error::Result<usize> {
 pub fn main() {
     match option_env!("REDOX_KMIRI_CASE").unwrap_or("console") {
         "console" => console(false),
+        #[cfg(feature = "original")]
+        "relibc/unistd/pipe" => original::pipe(false),
+        #[cfg(not(feature = "original"))]
         "relibc/unistd/pipe" => pipe(),
         "acid/efault" => console(true),
         "scheme/socket"
@@ -84,7 +98,13 @@ pub fn main() {
         | "scheme/live-offsets"
         | "scheme/disconnect" => scheme_socket(),
         "os-test/basic/time/clock_gettime" => monotonic(),
+        #[cfg(feature = "original")]
+        "relibc/sys_mman/mmap" => original::mapping(),
+        #[cfg(feature = "original")]
+        "relibc/time/gettimeofday" => original::time(),
+        #[cfg(not(feature = "original"))]
         "relibc/sys_mman/mmap" => mmap(),
+        #[cfg(not(feature = "original"))]
         "relibc/time/gettimeofday" => realtime(),
         "relibc/unistd/write" => console(false),
         _ => panic!("unknown Redox program"),
@@ -122,6 +142,10 @@ fn console(check_fault: bool) {
         &[capability(GlobalSchemes::Debug), 0x1000, 0, O_RDWR, 1],
     );
     assert_eq!(fd, 1);
+    #[cfg(feature = "original")]
+    if option_env!("REDOX_KMIRI_CASE") == Some("relibc/unistd/write") {
+        return original::write();
+    }
     let fd = fd as usize;
     if check_fault {
         assert_eq!(
@@ -148,6 +172,7 @@ fn console(check_fault: bool) {
     assert_ne!(tail.load(), u64::MAX);
 }
 
+// Shared console boundary probe.
 fn realtime() {
     let (sec, micros) = calls::gettimeofday(|clock, ts| {
         let result =
@@ -178,6 +203,7 @@ fn monotonic() {
     assert!((0..1_000_000_000).contains(&UPtr::<i32>::new(ts + 8).load()));
 }
 
+#[cfg(not(feature = "original"))]
 fn mmap() {
     use ::syscall::{Map, MapFlags, SYS_FMAP, SYS_FUNMAP};
     const PAGE: usize = 4096;
@@ -314,6 +340,7 @@ fn scheme_socket() {
     assert_eq!(syscall(SYS_CLOSE, &[2]), -(EBADF as isize));
 }
 
+#[cfg(not(feature = "original"))]
 fn pipe() {
     use ::syscall::{F_SETFL, O_RDONLY, O_WRONLY, SYS_DUP_INTO, SYS_FCNTL, SYS_READ};
     let debug = capability(GlobalSchemes::Debug);

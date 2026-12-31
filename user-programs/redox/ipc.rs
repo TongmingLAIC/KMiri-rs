@@ -142,6 +142,12 @@ fn create_or_dup(duplicate: bool) {
 }
 
 pub fn client() {
+    #[cfg(all(feature = "original", feature = "live"))]
+    if let Some(case) = option_env!("REDOX_KMIRI_CASE") {
+        if case.starts_with("relibc/") {
+            return super::original::file(case);
+        }
+    }
     #[cfg(feature = "live")]
     match option_env!("REDOX_KMIRI_CASE") {
         Some("relibc/fcntl/create") => return create_or_dup(false),

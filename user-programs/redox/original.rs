@@ -1,0 +1,278 @@
+//! Translations using the original relibc C ABI and Redox PAL.
+use relibc::header::{stdio, unistd};
+
+pub fn write() {
+    relibc::kmiri::with_runtime(|| {
+        let msg = b"Hello World!\n";
+        let send = || unsafe { unistd::write(1, msg.as_ptr().cast(), msg.len()) };
+        assert_eq!(send(), 13);
+        assert_eq!(kmiri_user::syscall(::syscall::SYS_CLOSE, &[1]), 0);
+        assert_eq!(send(), -1);
+        assert_eq!(relibc::platform::ERRNO.get(), ::syscall::EBADF);
+    });
+}
+
+#[allow(
+    deprecated,
+    reason = "exercise the gettimeofday ABI used by the upstream test"
+)]
+pub fn time() {
+    debug_output();
+    relibc::kmiri::with_files(table(), None, || {
+        use relibc::header::{sys_select::timeval, sys_time::gettimeofday};
+        let mut tv = timeval::default();
+        assert_eq!(unsafe { gettimeofday(&mut tv, core::ptr::null_mut()) }, 0);
+        assert!(tv.tv_sec >= 0 && (0..1_000_000).contains(&tv.tv_usec));
+        assert!(
+            unsafe {
+                stdio::printf(
+                    c"%ld: %ld\n".as_ptr(),
+                    tv.tv_sec,
+                    core::ffi::c_long::from(tv.tv_usec),
+                )
+            } > 0
+        );
+    });
+}
+
+pub fn mapping() {
+    use kmiri_user::{UPtr, syscall};
+    use relibc::header::sys_mman::*;
+    const PAGE: usize = 4096;
+    const BASE: usize = 0x2_0000_0000;
+    relibc::kmiri::with_runtime(|| unsafe {
+        let flags = MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE;
+        for (addr, len) in [(BASE, PAGE), (BASE + PAGE, PAGE * 4)] {
+            assert_eq!(
+                mmap(addr as *mut _, len, PROT_READ | PROT_WRITE, flags, -1, 0) as usize,
+                addr
+            );
+        }
+        let _ = madvise((BASE + PAGE + 3) as *mut _, PAGE, PROT_NONE);
+        for i in 0..4 {
+            UPtr::<[u8; PAGE]>::new(BASE + i * PAGE).store([i as u8; PAGE]);
+        }
+        let hole = BASE + PAGE * 2;
+        assert_eq!(munmap(hole as *mut _, PAGE), 0);
+        let fault = |addr| {
+            assert_eq!(
+                syscall(::syscall::SYS_CLOCK_GETTIME, &[4, addr]),
+                -(::syscall::EFAULT as isize)
+            )
+        };
+        fault(hole);
+        for i in [1, 3] {
+            let page = UPtr::<[u8; PAGE]>::new(BASE + i * PAGE);
+            assert!(page.load() == [i as u8; PAGE]);
+            page.store([0x55; PAGE]);
+            assert!(page.load() == [0x55; PAGE]);
+        }
+        assert_eq!(munmap(BASE as *mut _, PAGE * 5), 0);
+        fault(BASE);
+    });
+}
+
+use ::syscall::{GlobalSchemes, SYS_DUP_INTO, UPPER_FDTBL_TAG as UPPER};
+use kmiri_user::{UPtr, syscall};
+
+fn duplicate(from: usize, name: &[u8], to: usize) {
+    for (i, b) in name.iter().enumerate() {
+        UPtr::<u8>::new(0x1500).at(i).store(*b);
+    }
+    assert_eq!(
+        syscall(SYS_DUP_INTO, &[from, 0x1500, name.len(), to]),
+        to as isize
+    );
+}
+
+fn table() -> (usize, usize) {
+    let context = UPPER | 30;
+    let table = UPPER | 31;
+    duplicate(
+        UPPER | GlobalSchemes::Proc as usize,
+        b"cur-context",
+        context,
+    );
+    duplicate(context, b"filetable-binary", table);
+    (context, table)
+}
+
+fn debug_output() {
+    assert_eq!(
+        syscall(
+            ::syscall::SYS_OPENAT_INTO2,
+            &[
+                UPPER | GlobalSchemes::Debug as usize,
+                0x1500,
+                0,
+                ::syscall::O_RDWR,
+                1
+            ]
+        ),
+        1
+    );
+}
+
+fn send(fd: i32, bytes: &[u8]) {
+    assert_eq!(
+        unsafe { unistd::write(fd, bytes.as_ptr().cast(), bytes.len()) },
+        bytes.len() as isize
+    );
+}
+
+fn read(fd: i32, bytes: &mut [u8]) -> isize {
+    unsafe { unistd::read(fd, bytes.as_mut_ptr().cast(), bytes.len()) }
+}
+
+#[cfg(feature = "live")]
+pub fn file(case: &str) {
+    use ::syscall::{O_RDWR, SYS_CLOSE, SYS_OPENAT_INTO2};
+    use relibc::header::fcntl;
+    let root = UPPER | 32;
+    duplicate(2, b"", root);
+    assert_eq!(syscall(SYS_CLOSE, &[2]), 0);
+    for fd in 0..3 {
+        assert_eq!(
+            syscall(
+                SYS_OPENAT_INTO2,
+                &[UPPER | GlobalSchemes::Debug as usize, 0x1500, 0, O_RDWR, fd]
+            ),
+            fd as isize
+        );
+    }
+    relibc::kmiri::with_files(table(), Some(root), || {
+        let (path, expected): (&core::ffi::CStr, &[u8]) = match case {
+            "relibc/fcntl/create" => (c"create.out", b"Hello World!\n"),
+            "relibc/unistd/fsync" => {
+                // Recreate the empty file shipped in relibc/tests/example_dir.
+                assert_eq!(
+                    unsafe { relibc::header::sys_stat::mkdir(c"example_dir".as_ptr(), 0o755) },
+                    0
+                );
+                (c"example_dir/1-never-gonna-give-you-up", b"")
+            }
+            "relibc/unistd/ftruncate" => (c"ftruncate.out", &[0; 100]),
+            "relibc/unistd/dup" => (c"dup.out", b"hello fd 4"),
+            _ => panic!("unknown file case"),
+        };
+        let creat = |mode| unsafe { fcntl::creat(path.as_ptr(), mode) };
+        let open = |flags| unsafe { fcntl::open(path.as_ptr(), flags) };
+        let close = |fd| assert_eq!(unistd::close(fd), 0);
+        let fd = creat(if case == "relibc/fcntl/create" {
+            0o755
+        } else {
+            0o777
+        });
+        assert_eq!(fd, 3);
+        match case {
+            "relibc/unistd/ftruncate" => {
+                assert_eq!(unistd::ftruncate(fd, 100), 0);
+                close(fd);
+                assert_eq!(unsafe { unistd::truncate(path.as_ptr(), 100) }, 0);
+            }
+            "relibc/unistd/dup" => {
+                let first = open(fcntl::O_RDONLY);
+                assert_eq!(first, 4);
+                let second = unistd::dup(first);
+                assert_eq!(second - first, 1);
+                let printed = unsafe {
+                    stdio::printf(
+                        c"duped fd is %d greater than the original fd\n".as_ptr(),
+                        second - first,
+                    )
+                };
+                assert_eq!(printed, 43);
+                send(fd, b"ab");
+                let mut b = [0];
+                assert_eq!(read(first, &mut b), 1);
+                assert_eq!(b, *b"a");
+                close(first);
+                assert_eq!(read(second, &mut b), 1);
+                assert_eq!(b, *b"b");
+                close(second);
+                let reopened = open(fcntl::O_RDWR);
+                assert_eq!(reopened, 4);
+                assert_eq!(unistd::dup2(reopened, 1), 1);
+                assert_eq!(
+                    unsafe { stdio::printf(c"hello fd %d".as_ptr(), reopened) },
+                    10
+                );
+                assert_eq!(unsafe { stdio::fflush(stdio::stdout) }, 0);
+                close(reopened);
+                close(1);
+                close(fd);
+            }
+            "relibc/unistd/fsync" => {
+                close(fd);
+                let reopened = open(fcntl::O_RDWR);
+                assert_eq!(reopened, 3);
+                assert_eq!(unistd::fsync(reopened), 0);
+                close(reopened);
+            }
+            _ => {
+                send(fd, expected);
+                close(fd);
+            }
+        }
+        let fd = open(fcntl::O_RDONLY);
+        assert!(fd >= 0);
+        let mut data = [0xaa; 101];
+        assert_eq!(read(fd, &mut data), expected.len() as isize);
+        assert_eq!(&data[..expected.len()], expected);
+        assert_eq!(data[expected.len()], 0xaa);
+        let saved = data;
+        assert_eq!(read(fd, &mut data), 0);
+        assert_eq!(saved, data);
+        if case == "relibc/unistd/ftruncate" {
+            assert_eq!(unistd::ftruncate(fd, 0), -1);
+            assert_eq!(relibc::platform::ERRNO.get(), ::syscall::EBADF);
+        }
+        close(fd);
+    });
+    syscall(0xffff, &[]);
+    panic!("client exit returned");
+}
+
+pub fn pipe(child: bool) {
+    if !child {
+        for fd in 0..3 {
+            assert_eq!(
+                syscall(
+                    ::syscall::SYS_OPENAT_INTO2,
+                    &[
+                        UPPER | GlobalSchemes::Debug as usize,
+                        0x1500,
+                        0,
+                        ::syscall::O_RDWR,
+                        fd
+                    ]
+                ),
+                fd as isize
+            );
+        }
+    }
+    relibc::kmiri::with_files(table(), None, || {
+        if child {
+            assert_eq!(unistd::close(3), 0);
+            send(4, b"Hello World!");
+            assert_eq!(unistd::close(4), 0);
+            return;
+        }
+        let mut ends = [-1; 2];
+        assert_eq!(unsafe { unistd::pipe(ends.as_mut_ptr()) }, 0);
+        assert_eq!(ends, [3, 4]);
+        // The bootstrap schedules a child with a cloned kernel descriptor table.
+        assert_eq!(syscall(0xfffe, &[]), -(::syscall::ENOSYS as isize));
+        assert_eq!(unistd::close(ends[1]), 0);
+        let mut bytes = [0; 20];
+        assert_eq!(read(ends[0], &mut bytes[..19]), 12);
+        assert_eq!(&bytes[..12], b"Hello World!");
+        assert_eq!(&bytes[12..], &[0; 8]);
+        assert_eq!(read(ends[0], &mut bytes[..19]), 0);
+        assert_eq!(
+            unsafe { stdio::printf(c"%s\n".as_ptr(), bytes.as_ptr().cast::<i8>()) },
+            13
+        );
+        assert_eq!(unistd::close(ends[0]), 0);
+    });
+}
