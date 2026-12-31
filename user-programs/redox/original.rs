@@ -45,23 +45,46 @@ pub fn monotonic() {
     });
 }
 
+#[allow(deprecated, reason = "the upstream mmap test calls getpagesize")]
 pub fn mapping() {
-    use kmiri_user::{UPtr, syscall};
-    use relibc::header::sys_mman::*;
+    use relibc::header::{stdlib, sys_mman::*};
     const PAGE: usize = 4096;
     const BASE: usize = 0x2_0000_0000;
-    relibc::kmiri::with_runtime(|| unsafe {
+    debug_output();
+    relibc::kmiri::with_files(table(), None, || unsafe {
+        let size = unistd::getpagesize();
+        assert_eq!(size as usize, PAGE);
+        assert!(stdio::printf(c"Page size: %d\n".as_ptr(), size) > 0);
+        let say = |line: &core::ffi::CStr| assert!(stdio::puts(line.as_ptr()) >= 0);
         let flags = MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE;
-        for (addr, len) in [(BASE, PAGE), (BASE + PAGE, PAGE * 4)] {
-            assert_eq!(
-                mmap(addr as *mut _, len, PROT_READ | PROT_WRITE, flags, -1, 0) as usize,
-                addr
-            );
-        }
+        let map = |addr: usize, len| {
+            let ptr = mmap(addr as *mut _, len, PROT_READ | PROT_WRITE, flags, -1, 0);
+            assert_eq!(ptr as usize, addr);
+        };
+        say(c"Mapping 1 page of memory...");
+        map(BASE, PAGE);
+        // Keep the upstream message even though the request covers four pages.
+        say(c"Mapping 3 pages of memory...");
+        map(BASE + PAGE, PAGE * 4);
         let _ = madvise((BASE + PAGE + 3) as *mut _, PAGE, PROT_NONE);
-        for i in 0..4 {
-            UPtr::<[u8; PAGE]>::new(BASE + i * PAGE).store([i as u8; PAGE]);
+        let page = |i: usize| UPtr::<[u8; PAGE]>::new(BASE + i * PAGE);
+        let fill = |i| {
+            let mut bytes = [0u8; PAGE];
+            for byte in &mut bytes {
+                *byte = stdlib::rand() as u8;
+            }
+            page(i).store(bytes);
+            assert!(page(i).load() == bytes);
+        };
+        say(c"Randomizing mapping #1");
+        fill(0);
+        say(c"Randomizing mapping #2");
+        for i in 1..=3 {
+            fill(i);
         }
+        let left = page(1).load();
+        let right = page(3).load();
+        say(c"Unmapping page 2 of map2");
         let hole = BASE + PAGE * 2;
         assert_eq!(munmap(hole as *mut _, PAGE), 0);
         let fault = |addr| {
@@ -71,12 +94,13 @@ pub fn mapping() {
             )
         };
         fault(hole);
-        for i in [1, 3] {
-            let page = UPtr::<[u8; PAGE]>::new(BASE + i * PAGE);
-            assert!(page.load() == [i as u8; PAGE]);
-            page.store([0x55; PAGE]);
-            assert!(page.load() == [0x55; PAGE]);
-        }
+        say(c"Randomizing page 1 of mapping #2");
+        assert!(page(1).load() == left);
+        fill(1);
+        say(c"Randomizing page 3 of mapping #2");
+        assert!(page(3).load() == right);
+        fill(3);
+        say(c"Unmapping it all at once!");
         assert_eq!(munmap(BASE as *mut _, PAGE * 5), 0);
         fault(BASE);
     });
