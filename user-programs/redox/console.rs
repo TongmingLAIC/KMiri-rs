@@ -18,13 +18,11 @@ pub fn pipe_case() -> bool {
     matches!(option_env!("REDOX_KMIRI_CASE"), Some("relibc/unistd/pipe"))
 }
 
+pub fn library_fork() -> bool {
+    ORIGINAL_LIBC && pipe_case()
+}
+
 pub fn client() {
-    #[cfg(feature = "original")]
-    if pipe_case() {
-        original::pipe(true);
-        syscall(0xffff, &[]);
-        panic!("child exit returned");
-    }
     #[cfg(not(feature = "original"))]
     if pipe_case() {
         assert_eq!(syscall(SYS_CLOSE, &[2]), 0);
@@ -80,7 +78,7 @@ pub fn main() {
     match option_env!("REDOX_KMIRI_CASE").unwrap_or("console") {
         "console" => console(false),
         #[cfg(feature = "original")]
-        "relibc/unistd/pipe" => original::pipe(false),
+        "relibc/unistd/pipe" => original::pipe(),
         #[cfg(not(feature = "original"))]
         "relibc/unistd/pipe" => pipe(),
         #[cfg(feature = "original")]

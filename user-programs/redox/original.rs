@@ -276,42 +276,46 @@ pub fn file(case: &str) {
     panic!("client exit returned");
 }
 
-pub fn pipe(child: bool) {
-    if !child {
-        for fd in 0..3 {
-            assert_eq!(
-                syscall(
-                    ::syscall::SYS_OPENAT_INTO2,
-                    &[
-                        UPPER | GlobalSchemes::Debug as usize,
-                        0x1500,
-                        0,
-                        ::syscall::O_RDWR,
-                        fd
-                    ]
-                ),
-                fd as isize
-            );
-        }
+pub fn pipe() {
+    for fd in 0..3 {
+        assert_eq!(
+            syscall(
+                ::syscall::SYS_OPENAT_INTO2,
+                &[
+                    UPPER | GlobalSchemes::Debug as usize,
+                    0x1500,
+                    0,
+                    ::syscall::O_RDWR,
+                    fd
+                ]
+            ),
+            fd as isize
+        );
     }
     relibc::kmiri::with_files(table(), None, || {
-        if child {
-            assert_eq!(unistd::close(3), 0);
-            send(4, b"Hello World!");
-            assert_eq!(unistd::close(4), 0);
-            return;
-        }
         let mut ends = [-1; 2];
         assert_eq!(unsafe { unistd::pipe(ends.as_mut_ptr()) }, 0);
         assert_eq!(ends, [3, 4]);
-        // The bootstrap schedules a child with a cloned kernel descriptor table.
-        assert_eq!(syscall(0xfffe, &[]), -(::syscall::ENOSYS as isize));
+        // The child's first write must break COW without changing this page.
+        let marker = UPtr::<u32>::new(0x1200);
+        marker.store(0x1234);
+        let pid = relibc::kmiri::fork(table, move |pid| {
+            assert_eq!(pid, 0);
+            assert_eq!(marker.load(), 0x1234);
+            marker.store(0x5678);
+            assert_eq!(marker.load(), 0x5678);
+            assert_eq!(unistd::close(ends[0]), 0);
+            send(ends[1], b"Hello World!");
+            assert_eq!(unistd::close(ends[1]), 0);
+        });
+        assert!(pid > 0);
         assert_eq!(unistd::close(ends[1]), 0);
         let mut bytes = [0; 20];
         assert_eq!(read(ends[0], &mut bytes[..19]), 12);
         assert_eq!(&bytes[..12], b"Hello World!");
         assert_eq!(&bytes[12..], &[0; 8]);
         assert_eq!(read(ends[0], &mut bytes[..19]), 0);
+        assert_eq!(marker.load(), 0x1234);
         assert_eq!(
             unsafe { stdio::printf(c"%s\n".as_ptr(), bytes.as_ptr().cast::<i8>()) },
             13
