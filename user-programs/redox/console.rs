@@ -83,6 +83,9 @@ pub fn main() {
         "relibc/unistd/pipe" => original::pipe(false),
         #[cfg(not(feature = "original"))]
         "relibc/unistd/pipe" => pipe(),
+        #[cfg(feature = "original")]
+        "acid/efault" => original::efault(),
+        #[cfg(not(feature = "original"))]
         "acid/efault" => console(true),
         "scheme/socket"
         | "scheme/ipc"

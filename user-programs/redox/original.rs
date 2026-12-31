@@ -35,6 +35,15 @@ pub fn time() {
     });
 }
 
+pub fn efault() {
+    use relibc::kmiri::raw as syscall;
+    debug_output();
+    // ACID efault_test passes integers to the raw API, including an invalid
+    // address. The kernel must validate it before attempting the copy.
+    let ret = unsafe { syscall::syscall3(syscall::SYS_WRITE, 1, 0xdeadbeef, 0xfeedface) };
+    assert_eq!(ret, Err(syscall::Error::new(syscall::EFAULT)));
+}
+
 pub fn monotonic() {
     use relibc::header::time::{CLOCK_MONOTONIC, clock_gettime, timespec};
     relibc::kmiri::with_runtime(|| {
