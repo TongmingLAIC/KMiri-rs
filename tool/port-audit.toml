@@ -807,6 +807,11 @@ why = "Resolve pending ordinary calls with ENODEV on disconnect and release tran
 
 [[plain]]
 kernel = "redox"
+path = "src/syscall/futex.rs"
+why = "Key private futexes by address space and virtual address across fork. Retain physical keys for shared mappings."
+
+[[plain]]
+kernel = "redox"
 path = "src/syscall/mod.rs"
 why = "Retain the sixth argument slot for the syscall ABI."
 
