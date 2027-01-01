@@ -19,7 +19,15 @@ static SLOT: Cell<*mut u8> = Cell::new(std::ptr::null_mut());
 #[inline(never)]
 fn nested(local: &mut u8, buffer: *mut u8) -> isize {
     let before = (local as *mut u8).addr();
+    // The scalar has no address until after fork. Its previous write belongs
+    // to the parent even when the child materializes it on its own stack.
+    let mut delayed = 91u32;
     let pid = syscall(FORK, &[]);
+    let delayed_ptr = &raw mut delayed;
+    unsafe {
+        assert_eq!(delayed_ptr.read(), 91);
+        delayed_ptr.write(92);
+    }
     assert_eq!(before, (local as *mut u8).addr());
     assert_eq!(SLOT.get(), buffer);
     assert_eq!(*local, 7);
@@ -37,6 +45,9 @@ fn program(_: *const u8) {
     let heap = unsafe { kern_miri_u_alloc(16, 8) };
     unsafe { heap.write(11) };
     SLOT.set(heap);
+    for _ in 0..5 {
+        assert_eq!(syscall(123, &[]), 0);
+    }
     let pid = nested(&mut local, heap);
     let value = unsafe { heap.read() };
     if pid == 0 {
@@ -53,6 +64,9 @@ fn program(_: *const u8) {
 
 fn main() {
     let mut parent = start(address_of(program), 0);
+    for _ in 0..5 {
+        assert_eq!(next_syscall(1, &mut parent).0, 123);
+    }
     assert_eq!(next_syscall(1, &mut parent).0, FORK);
     unsafe { kern_miri_user_fork(1, 2) };
     let mut child = parent;
