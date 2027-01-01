@@ -29,3 +29,7 @@ check_child_error() {
 }
 check_child_error check_uninit 'memory is uninitialized at [0x1..0x2]'
 check_child_error check_protector 'foreign write access would cause the protected tag'
+
+# A worker forks while the original process leader stays suspended.
+"$miri" --edition 2024 --sysroot "$sysroot" -Zmiri-tree-borrows -Zmiri-provenance-gc=1 \
+    -Zkmiri-toml=dev/test_utils/user-flow.toml "$here/thread.rs"
