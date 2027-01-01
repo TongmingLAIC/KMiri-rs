@@ -70,7 +70,7 @@ else:
             stuck |= status == "timeout"
             print(f"KMiri snapshot: branch=inject-{i} action=not-reached")
     with open(snapshot[1] + "/results.tsv", "w") as results:
-        results.write("branch\texit\tms\tblock\n" + "".join(ends))
+        results.write("branch\texit\tcollected_ms\tblock\n" + "".join(ends))
         results.flush()
         if stuck:
             time.sleep(100)
