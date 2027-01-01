@@ -55,3 +55,5 @@ KMiri 的机器是一台抽象机器，不是哪种真实处理器：内核通�
 6. 运行标准库测试前确认目标后端实际进入被测内核。声称源码零修改时核对构建输入、辅助模块和原测试入口。运行原始库函数本身不能证明执行了上游测试原件。
 
 Redox 的具体例子见 `book/src/appendix/redox-userspace-support.md` 和 `redox-tests.md`。在 Redox 目录用 `./kmiri.sh user` 重放脚本，或用 `python3 redox-os/scripts/kmiri-case.py <测试 ID> <新结果目录> --libc original` 检查库路径。用 `--libc syscall` 运行 Rust 对照版本。逐项查看 `result.json` 和 `console.log`，根据上游判据决定等级。
+
+验证 MIR 帧快照时分别保留三份证据。编译器模块内的合成帧只能验证复制算法。解释器替换真实暂停栈后，应验证跨函数返回和私有对象仍可读写。只有内核实际创建第二个任务、两边从同一调用点返回并分别回收私有状态后，才可报告 fork 通过。
