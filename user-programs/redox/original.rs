@@ -434,3 +434,41 @@ pub fn thread_fork() {
         assert_eq!(mask(Some(original)), MAIN_MASK);
     });
 }
+
+// Keep another thread blocked in the kernel while the process leader forks.
+// Only the parent retains the reader. The child's single byte wakes it.
+pub fn main_fork() {
+    use core::ffi::c_void;
+    use relibc::header::{pthread::{pthread_create, pthread_join}, sys_wait::waitpid};
+
+    extern "C" fn reader(arg: *mut c_void) -> *mut c_void {
+        let mut byte = [0u8];
+        assert_eq!(read(arg.addr() as i32, &mut byte), 1);
+        assert_eq!(byte, [42]);
+        byte[0] as usize as *mut c_void
+    }
+
+    debug_output();
+    relibc::kmiri::with_files(table(), None, || unsafe {
+        let mut ends = [-1; 2];
+        assert_eq!(unistd::pipe(ends.as_mut_ptr()), 0);
+        let mut thread = core::ptr::null_mut();
+        assert_eq!(pthread_create(&mut thread, core::ptr::null(), reader, ends[0] as usize as *mut _), 0);
+        let pid = unistd::fork();
+        if pid == 0 {
+            send(ends[1], &[42]);
+            unistd::_exit(7);
+        }
+        assert!(pid > 0);
+        let mut status = -1;
+        assert_eq!(waitpid(pid, &mut status, 0), pid);
+        assert_eq!(status, 7 << 8);
+        assert_eq!(waitpid(pid, core::ptr::null_mut(), 0), -1);
+        assert_eq!(relibc::platform::ERRNO.get(), ::syscall::ECHILD);
+        let mut result = core::ptr::null_mut();
+        assert_eq!(pthread_join(thread, &mut result), 0);
+        assert_eq!(result.addr(), 42);
+        assert_eq!(unistd::close(ends[1]), 0);
+        assert_eq!(unistd::close(ends[0]), 0);
+    });
+}

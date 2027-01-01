@@ -19,7 +19,7 @@ pub fn pipe_case() -> bool {
 }
 
 pub fn threaded() -> bool {
-    option_env!("REDOX_KMIRI_CASE") == Some("relibc/pthread/thread_fork")
+    matches!(option_env!("REDOX_KMIRI_CASE"), Some("relibc/pthread/thread_fork" | "relibc/pthread/main_fork"))
 }
 
 pub fn library_fork() -> bool {
@@ -60,6 +60,7 @@ pub fn client_count() -> usize {
         ) => 1,
         Some("scheme/offsets" | "scheme/live-offsets") => 2,
         Some("relibc/pthread/thread_fork") => 16,
+        Some("relibc/pthread/main_fork") => 2,
         Some("relibc/unistd/pipe" | "relibc/unistd/fork") => 1,
         _ => 0,
     }
@@ -82,6 +83,8 @@ fn write(fd: i32, bytes: &[u8]) -> ::syscall::error::Result<usize> {
 pub fn main() {
     match option_env!("REDOX_KMIRI_CASE").unwrap_or("console") {
         "console" => console(false),
+        #[cfg(feature = "original")]
+        "relibc/pthread/main_fork" => original::main_fork(),
         #[cfg(feature = "original")]
         "relibc/pthread/thread_fork" => original::thread_fork(),
         #[cfg(feature = "original")]
