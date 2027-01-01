@@ -143,7 +143,7 @@ pub fn load<T: Copy>(addr: usize, atomic: bool) -> T {
         (false, _) => unsafe { (addr as *const T).read_volatile() },
         (_, 4) => unsafe { transmute_copy(&AtomicU32::from_ptr(addr as _).load(Acquire)) },
         (_, 8) => unsafe { transmute_copy(&AtomicU64::from_ptr(addr as _).load(Acquire)) },
-        _ => panic!("no atomic access of this size"),
+        _ => unreachable!("not an `Atomic`"),
     }
 }
 
@@ -152,7 +152,7 @@ pub fn store<T: Copy>(addr: usize, value: T, atomic: bool) {
         (false, _) => unsafe { (addr as *mut T).write_volatile(value) },
         (_, 4) => unsafe { AtomicU32::from_ptr(addr as _).store(transmute_copy(&value), Release) },
         (_, 8) => unsafe { AtomicU64::from_ptr(addr as _).store(transmute_copy(&value), Release) },
-        _ => panic!("no atomic access of this size"),
+        _ => unreachable!("not an `Atomic`"),
     }
 }
 
@@ -168,7 +168,7 @@ pub fn cas<T: Copy>(addr: usize, old: T, new: T) -> T {
             let found = AtomicU64::from_ptr(addr as _).compare_exchange(old, new, AcqRel, Acquire);
             transmute_copy(&found.unwrap_or_else(|found| found))
         },
-        _ => panic!("no atomic access of this size"),
+        _ => unreachable!("not an `Atomic`"),
     }
 }
 

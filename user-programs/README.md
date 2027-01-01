@@ -39,7 +39,7 @@ pub fn main() {
 ```
 
 - What a child, a thread or a signal handler does is a closure. It gets copies of the locals that it uses; what processes or threads share lies in user memory.
-- `UPtr::load` and `store` are accesses of the program, which may fault. Threads that synchronize through user memory use `atomic_load`, `atomic_store` and `compare_exchange`.
+- `UPtr::load` and `store` are accesses of the program, which may fault. Threads that synchronize through user memory use `atomic_load`, `atomic_store` and `compare_exchange`, which exist for integers of 4 and 8 bytes.
 - `assert!` checks what the program expects.
 
 Add a line to `programs.tsv` for it.
