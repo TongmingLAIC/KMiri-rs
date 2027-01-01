@@ -18,8 +18,12 @@ pub fn pipe_case() -> bool {
     matches!(option_env!("REDOX_KMIRI_CASE"), Some("relibc/unistd/pipe"))
 }
 
+pub fn threaded() -> bool {
+    option_env!("REDOX_KMIRI_CASE") == Some("relibc/pthread/thread_fork")
+}
+
 pub fn library_fork() -> bool {
-    ORIGINAL_LIBC && (pipe_case() || option_env!("REDOX_KMIRI_CASE") == Some("relibc/unistd/fork"))
+    ORIGINAL_LIBC && (threaded() || pipe_case() || option_env!("REDOX_KMIRI_CASE") == Some("relibc/unistd/fork"))
 }
 
 pub fn client() {
@@ -55,6 +59,7 @@ pub fn client_count() -> usize {
             | "scheme/disconnect",
         ) => 1,
         Some("scheme/offsets" | "scheme/live-offsets") => 2,
+        Some("relibc/pthread/thread_fork") => 16,
         Some("relibc/unistd/pipe" | "relibc/unistd/fork") => 1,
         _ => 0,
     }
@@ -77,6 +82,8 @@ fn write(fd: i32, bytes: &[u8]) -> ::syscall::error::Result<usize> {
 pub fn main() {
     match option_env!("REDOX_KMIRI_CASE").unwrap_or("console") {
         "console" => console(false),
+        #[cfg(feature = "original")]
+        "relibc/pthread/thread_fork" => original::thread_fork(),
         #[cfg(feature = "original")]
         "relibc/unistd/fork" => original::fork(),
         #[cfg(feature = "original")]

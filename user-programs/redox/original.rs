@@ -386,3 +386,51 @@ pub fn pipe() {
         assert_eq!(unistd::close(ends[0]), 0);
     });
 }
+
+pub fn thread_fork() {
+    use core::ffi::c_void;
+    use relibc::header::{pthread::{pthread_create, pthread_join}, sys_wait::waitpid};
+
+    use relibc::header::signal::{pthread_sigmask, SIG_SETMASK, SIGUSR1, SIGUSR2};
+
+    const MAIN_MASK: u64 = 1 << (SIGUSR1 - 1);
+    const WORKER_MASK: u64 = 1 << (SIGUSR2 - 1);
+    fn mask(new: Option<u64>) -> u64 {
+        let mut previous = 0;
+        let ptr = new.as_ref().map_or(core::ptr::null(), core::ptr::from_ref);
+        assert_eq!(unsafe { pthread_sigmask(SIG_SETMASK, ptr, &mut previous) }, 0);
+        previous
+    }
+
+    #[expect(deprecated, reason = "thread_fork.c uses usleep between iterations")]
+    extern "C" fn worker(arg: *mut c_void) -> *mut c_void {
+        let tid = arg.addr();
+        assert_eq!(mask(Some(WORKER_MASK)), MAIN_MASK);
+        for i in 0..3i32 {
+            assert!(unsafe { stdio::printf(c"thread %ld loop %i\n".as_ptr(), tid as i64, i) } > 0);
+            let pid = unsafe { unistd::fork() };
+            assert_eq!(mask(None), WORKER_MASK);
+            if pid == 0 {
+                unistd::_exit(0);
+            }
+            assert!(pid > 0);
+            assert_eq!(unsafe { waitpid(pid, core::ptr::null_mut(), 0) }, pid);
+            assert_eq!(unistd::usleep(1000), 0);
+        }
+        core::ptr::null_mut()
+    }
+
+    debug_output();
+    relibc::kmiri::with_files(table(), None, || unsafe {
+        let original = mask(Some(MAIN_MASK));
+        let mut threads = [core::ptr::null_mut(); 4];
+        for (i, thread) in threads.iter_mut().enumerate() {
+            assert_eq!(pthread_create(thread, core::ptr::null(), worker, i as *mut _), 0);
+        }
+        assert!(stdio::printf(c"joining threads\n".as_ptr()) > 0);
+        for thread in threads {
+            assert_eq!(pthread_join(thread, core::ptr::null_mut()), 0);
+        }
+        assert_eq!(mask(Some(original)), MAIN_MASK);
+    });
+}
