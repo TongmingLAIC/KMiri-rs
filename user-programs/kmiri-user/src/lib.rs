@@ -69,6 +69,14 @@ macro_rules! plain {
 plain!(u8 i8 u16 i16 u32 i32 u64 i64 usize isize);
 impl<T: Plain, const N: usize> Plain for [T; N] {}
 
+/// What a program accesses atomically: the 4 and 8 bytes for which every
+/// backend has an access, so that a program that builds runs on each of them.
+pub trait Atomic: Plain {}
+macro_rules! atomic {
+    ($($t:ty)*) => { $(impl Atomic for $t {})* };
+}
+atomic!(u32 i32 u64 i64 usize isize);
+
 impl<T: Plain> UPtr<T> {
     pub const fn new(addr: usize) -> Self {
         UPtr(addr, PhantomData)
@@ -94,7 +102,9 @@ impl<T: Plain> UPtr<T> {
     pub fn store(self, value: T) {
         backend::store(self.0, value, false)
     }
+}
 
+impl<T: Atomic> UPtr<T> {
     /// Atomic accesses (acquire, release), for what threads share.
     #[track_caller]
     pub fn atomic_load(self) -> T {
