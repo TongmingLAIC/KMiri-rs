@@ -1,4 +1,5 @@
 #![no_std]
+#![cfg_attr(feature = "original", feature(thread_local))]
 //! Redox bootstrap capability table and console ABI on x86_64.
 use ::syscall::{
     EBADF, EFAULT, GlobalSchemes, KernelSchemeInfo, O_RDWR, SYS_CLOCK_GETTIME, SYS_CLOSE,
@@ -11,6 +12,9 @@ use kmiri_user::{UPtr, syscall};
 #[cfg_attr(feature = "original", allow(dead_code))]
 #[path = "../../Redox/relibc/src/platform/redox/calls.rs"]
 mod calls;
+#[cfg(feature = "original")]
+mod c2mir;
+mod generated_cases;
 mod ipc;
 #[cfg(feature = "original")]
 mod original;
@@ -19,11 +23,18 @@ pub fn pipe_case() -> bool {
 }
 
 pub fn threaded() -> bool {
-    matches!(option_env!("REDOX_KMIRI_CASE"), Some("relibc/pthread/thread_fork" | "relibc/pthread/main_fork"))
+    matches!(
+        option_env!("REDOX_KMIRI_CASE"),
+        Some("relibc/pthread/thread_fork" | "relibc/pthread/main_fork")
+    ) || option_env!("REDOX_KMIRI_CASE").is_some_and(generated_cases::is_threaded)
 }
 
 pub fn library_fork() -> bool {
-    ORIGINAL_LIBC && (threaded() || pipe_case() || option_env!("REDOX_KMIRI_CASE") == Some("relibc/unistd/fork"))
+    ORIGINAL_LIBC
+        && (threaded()
+            || pipe_case()
+            || option_env!("REDOX_KMIRI_CASE") == Some("relibc/unistd/fork")
+            || option_env!("REDOX_KMIRI_CASE").is_some_and(generated_cases::is_library_fork))
 }
 
 pub fn client() {
@@ -62,7 +73,8 @@ pub fn client_count() -> usize {
         Some("relibc/pthread/thread_fork") => 16,
         Some("relibc/pthread/main_fork") => 2,
         Some("relibc/unistd/pipe" | "relibc/unistd/fork") => 1,
-        _ => 0,
+        Some(case) => generated_cases::client_count(case).unwrap_or(0),
+        None => 0,
     }
 }
 
@@ -123,6 +135,16 @@ pub fn main() {
         #[cfg(not(feature = "original"))]
         "relibc/time/gettimeofday" => realtime(),
         "relibc/unistd/write" => console(false),
+        case if generated_cases::is_c2mir(case) => {
+            if generated_cases::is_live(case) {
+                scheme_socket();
+            } else {
+                #[cfg(feature = "original")]
+                original::run_c2mir_case(case, false);
+                #[cfg(not(feature = "original"))]
+                panic!("c2mir case {case} requires original relibc");
+            }
+        }
         _ => panic!("unknown Redox program"),
     }
     syscall(0xffff, &[]);

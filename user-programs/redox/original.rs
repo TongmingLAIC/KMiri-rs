@@ -167,6 +167,50 @@ fn read(fd: i32, bytes: &mut [u8]) -> isize {
     unsafe { unistd::read(fd, bytes.as_mut_ptr().cast(), bytes.len()) }
 }
 
+pub fn run_c2mir_case(case: &str, live: bool) {
+    let root = if live {
+        #[cfg(feature = "live")]
+        {
+            let root = UPPER | 32;
+            duplicate(2, b"", root);
+            assert_eq!(syscall(::syscall::SYS_CLOSE, &[2]), 0);
+            Some(root)
+        }
+        #[cfg(not(feature = "live"))]
+        panic!("c2mir live case {case} requires feature = \"live\"")
+    } else {
+        None
+    };
+    for fd in 0..3 {
+        assert_eq!(
+            syscall(
+                ::syscall::SYS_OPENAT_INTO2,
+                &[
+                    UPPER | GlobalSchemes::Debug as usize,
+                    0x1500,
+                    0,
+                    ::syscall::O_RDWR,
+                    fd
+                ]
+            ),
+            fd as isize
+        );
+    }
+    relibc::kmiri::with_files(table(), root, || {
+        let rc = super::c2mir::run(case);
+        assert_eq!(rc, 0, "c2mir case {case} returned non-zero status {rc}");
+        unsafe {
+            assert_eq!(stdio::fflush(stdio::stdout), 0);
+            assert_eq!(stdio::fflush(stdio::stderr), 0);
+        }
+        relibc::kmiri::close_open_posix_fds();
+    });
+    if live {
+        syscall(0xffff, &[]);
+        panic!("client exit returned");
+    }
+}
+
 #[cfg(feature = "live")]
 pub fn file(case: &str) {
     use ::syscall::{O_RDWR, SYS_CLOSE, SYS_OPENAT_INTO2};

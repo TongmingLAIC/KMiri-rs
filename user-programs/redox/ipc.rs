@@ -144,6 +144,9 @@ fn create_or_dup(duplicate: bool) {
 pub fn client() {
     #[cfg(all(feature = "original", feature = "live"))]
     if let Some(case) = option_env!("REDOX_KMIRI_CASE") {
+        if super::generated_cases::is_c2mir(case) {
+            return super::original::run_c2mir_case(case, true);
+        }
         if case.starts_with("relibc/") {
             return super::original::file(case);
         }
