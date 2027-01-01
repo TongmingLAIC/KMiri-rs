@@ -815,13 +815,26 @@ kernel = "redox"
 path = "src/syscall/process.rs"
 why = "Remove the unused context import and keep the split token lifetime. Share the initial page mapping without granting bootstrap capabilities to clients."
 
+[[plain]]
+kernel = "redox"
+path = "syscall/src/data.rs"
+why = "Align StdFsCallMeta for u64 slice access and assert its wire layout."
+
+[[rule]]
+kernel = "redox"
+path = ["src/ptrace.rs", "src/scheme/user.rs", "src/context/context.rs"]
+match = '\A\s*#\[cfg_attr\(kmiri_program, expect\(dead_code,'
+class = "lint"
+id = "redox-bootstrap-unused"
+why = "Check expected unused scheduler, debugger and scheme interfaces only in bootstrap programs."
+
 [[rule]]
 kernel = "redox"
 path = "build.rs"
-match = 'kmiri_program'
+match = 'kmiri_(program|service)'
 class = "switch"
 id = "redox-console-build"
-why = "Select the Rust program only with the temporary manifest."
+why = "Select the Rust program and optional filesystem service only with the temporary manifest."
 
 [[rule]]
 kernel = "redox"
