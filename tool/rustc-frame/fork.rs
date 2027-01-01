@@ -33,6 +33,11 @@ fn nested(local: &mut u8, buffer: *mut u8) -> isize {
     assert_eq!(*local, 7);
     assert_eq!(unsafe { buffer.read() }, 11);
     if pid == 0 {
+        #[cfg(check_uninit)]
+        unsafe {
+            // The copied allocation must still reject reads of its tail.
+            std::hint::black_box(buffer.add(1).read());
+        }
         *local += 1;
         unsafe { buffer.write(12) };
         SLOT.set(std::ptr::null_mut());
@@ -43,13 +48,18 @@ fn nested(local: &mut u8, buffer: *mut u8) -> isize {
 fn program(_: *const u8) {
     let mut local = 7;
     let heap = unsafe { kern_miri_u_alloc(16, 8) };
-    unsafe { heap.write(11) };
+    unsafe {
+        heap.write(11);
+        heap.add(8).cast::<*mut u8>().write(heap);
+    }
     SLOT.set(heap);
     for _ in 0..5 {
         assert_eq!(syscall(123, &[]), 0);
     }
     let pid = nested(&mut local, heap);
     let value = unsafe { heap.read() };
+    assert_eq!(unsafe { heap.add(8).cast::<*mut u8>().read() }, heap);
+    assert_eq!(unsafe { heap.add(8).cast::<*mut u8>().read().read() }, value);
     if pid == 0 {
         assert_eq!((local, value), (8, 12));
         assert!(SLOT.get().is_null());
