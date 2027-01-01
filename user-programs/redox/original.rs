@@ -276,7 +276,39 @@ pub fn file(case: &str) {
     panic!("client exit returned");
 }
 
+pub fn fork() {
+    extern crate alloc;
+    #[inline(never)]
+    fn nested(local: &mut u8, heap: *mut u8) -> i32 {
+        let addr = (local as *mut u8).addr();
+        let pid = unsafe { unistd::fork() };
+        assert_eq!((local as *mut u8).addr(), addr);
+        assert_eq!((*local, unsafe { heap.read() }), (7, 11));
+        assert_eq!(relibc::platform::ERRNO.get(), ::syscall::EBADF);
+        if pid == 0 {
+            *local += 1;
+            unsafe { heap.write(12) };
+            relibc::platform::ERRNO.set(0);
+        }
+        pid
+    }
+    debug_output();
+    relibc::kmiri::with_files(table(), None, || {
+        let mut local = 7;
+        let mut heap = alloc::boxed::Box::new(11u8);
+        relibc::platform::ERRNO.set(::syscall::EBADF);
+        let pid = nested(&mut local, &raw mut *heap);
+        if pid == 0 {
+            assert_eq!((local, *heap, relibc::platform::ERRNO.get()), (8, 12, 0));
+        } else {
+            assert!(pid > 0);
+            assert_eq!((local, *heap, relibc::platform::ERRNO.get()), (7, 11, ::syscall::EBADF));
+        }
+    });
+}
+
 pub fn pipe() {
+    extern crate alloc;
     for fd in 0..3 {
         assert_eq!(
             syscall(
@@ -296,18 +328,46 @@ pub fn pipe() {
         let mut ends = [-1; 2];
         assert_eq!(unsafe { unistd::pipe(ends.as_mut_ptr()) }, 0);
         assert_eq!(ends, [3, 4]);
+        // The pipe orders the child's stores before the parent's checks.
+        use relibc::header::sys_mman::*;
+        const BASE: usize = 0x2_0000_0000;
+        let mapping = unsafe {
+            mmap(
+                BASE as *mut _,
+                4096,
+                PROT_READ | PROT_WRITE,
+                MAP_SHARED | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE,
+                -1,
+                0,
+            )
+        };
+        assert_eq!(mapping as usize, BASE);
+        let shared = UPtr::<u32>::new(BASE);
+        shared.store(17);
         // The child's first write must break COW without changing this page.
         let marker = UPtr::<u32>::new(0x1200);
         marker.store(0x1234);
-        let pid = relibc::kmiri::fork(table, move |pid| {
-            assert_eq!(pid, 0);
+        let mut local = 7u8;
+        let mut heap = alloc::boxed::Box::new(11u8);
+        let stack_ptr = &raw mut local;
+        let heap_ptr = &raw mut *heap;
+        let pid = unsafe { unistd::fork() };
+        if pid == 0 {
             assert_eq!(marker.load(), 0x1234);
+            assert_eq!(shared.load(), 17);
+            unsafe {
+                stack_ptr.write(8);
+                heap_ptr.write(12);
+            }
+            assert_eq!((local, *heap), (8, 12));
+            shared.store(23);
             marker.store(0x5678);
             assert_eq!(marker.load(), 0x5678);
             assert_eq!(unistd::close(ends[0]), 0);
             send(ends[1], b"Hello World!");
             assert_eq!(unistd::close(ends[1]), 0);
-        });
+            return;
+        }
         assert!(pid > 0);
         assert_eq!(unistd::close(ends[1]), 0);
         let mut bytes = [0; 20];
@@ -316,6 +376,9 @@ pub fn pipe() {
         assert_eq!(&bytes[12..], &[0; 8]);
         assert_eq!(read(ends[0], &mut bytes[..19]), 0);
         assert_eq!(marker.load(), 0x1234);
+        assert_eq!(shared.load(), 23);
+        assert_eq!((local, *heap), (7, 11));
+        assert_eq!(unsafe { munmap(mapping, 4096) }, 0);
         assert_eq!(
             unsafe { stdio::printf(c"%s\n".as_ptr(), bytes.as_ptr().cast::<i8>()) },
             13
