@@ -31,6 +31,8 @@ dragonos/*)
     OUT=$OUT/run "$TREE/tools/kmiri/run.sh" "${CONFIG:-$OUT/kmiri.toml}" > "$LOG" 2>&1
     END="syscall 169(0xfee1dead" ;;
 esac
+# A report of KMiri starts a line, also if the kernel did not end its last one.
+LC_ALL=C sed -i -E 's/(.)(error: (Undefined Behavior|machine rule violation|unsupported operation))/\1\n\2/' "$LOG"
 if grep -aqF "$END" "$LOG" && ! grep -aqE '^error|user program error' "$LOG"; then
     echo "$PROGRAM: ok"
     grep -ao '\[kmiri user\] skipped: .*' "$LOG" | cut -d' ' -f3-

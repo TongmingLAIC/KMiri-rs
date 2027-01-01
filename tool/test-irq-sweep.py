@@ -53,7 +53,7 @@ else:
         if at != (7, 7):
             text = f"KMiri IRQ: event=1 cpu=0 action=injected fn=f block={at[0]} statement={at[1]}\n"
         if at == (1, 0):
-            text, status = text + "error: Undefined Behavior: made up\n", 1
+            text, status = text + "a line without an enderror: Undefined Behavior: made up\n", 1
         if at == (3, 0):
             text, status = text + "thread 'main' panicked at f.rs:5:1:\n", 101
         if at == (3, 1) or at == (7, 7) and 'function = "stuck"' in entry:

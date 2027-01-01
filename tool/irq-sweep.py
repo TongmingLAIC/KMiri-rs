@@ -83,15 +83,16 @@ def run(args, workdir, toml_path, log_path):
 def outcome(rc, log_path):
     text = open(log_path, errors="replace").read()
     injected = len(re.findall(r"KMiri IRQ: .*action=injected", text))
-    m = re.search(r"(?m)^error: (Undefined Behavior: .*)$", text)
+    # Not only at the start of a line: the kernel may not have ended its last one.
+    m = re.search(r"(?m)error: (Undefined Behavior: .*)$", text)
     if m:
         return injected, "ub", m.group(1)
-    m = re.search(r"(?m)^error: (unsupported operation: .*)$", text)
+    m = re.search(r"(?m)error: (unsupported operation: .*)$", text)
     if m:
         return injected, "unsupported", m.group(1)
     # The kernel broke a rule of the machine: about page frames, cached
     # translations, or the memory of devices.
-    m = re.search(r"(?m)^error: (machine rule violation \((?:frame|translation|dma)\): .*)$", text)
+    m = re.search(r"(?m)error: (machine rule violation \((?:frame|translation|dma)\): .*)$", text)
     if m:
         return injected, "machine", m.group(1)
     if rc is None:
