@@ -9,7 +9,7 @@ miri=${MIRI:-$("$here/build.sh")}
 export LD_LIBRARY_PATH="$(rustc --print sysroot)/lib:${LD_LIBRARY_PATH:-}"
 sysroot=$(cargo miri setup --print-sysroot)
 for first in child parent; do
-    "$miri" --edition 2024 --sysroot "$sysroot" -Zmiri-tree-borrows \
+    "$miri" --edition 2024 --sysroot "$sysroot" -Zmiri-tree-borrows -Zmiri-provenance-gc=1 \
         -Zkmiri-toml=dev/test_utils/user-flow.toml --cfg "first=\"$first\"" "$here/fork.rs"
 done
 
@@ -17,7 +17,7 @@ done
 log=$(mktemp "$TMPDIR/fork-negative.XXXXXXXX")
 trap 'rm -f "$log"' EXIT
 check_child_error() {
-    if "$miri" --edition 2024 --sysroot "$sysroot" -Zmiri-tree-borrows \
+    if "$miri" --edition 2024 --sysroot "$sysroot" -Zmiri-tree-borrows -Zmiri-provenance-gc=1 \
         -Zkmiri-toml=dev/test_utils/user-flow.toml --cfg "$1" "$here/fork.rs" >"$log" 2>&1; then
         echo "child unexpectedly passed $1" >&2
         exit 1
