@@ -9,6 +9,8 @@
 #   markers    regexes: a cfg(...) / cfg_attr(...) / cfg!(...) / Cargo target
 #              table naming one of them is a KMiri marker
 #   crates     the names of the arch layer's crates if it has its own
+#   memory     exact path -> required memory primitives (without kern_miri_).
+#              Hardware primitives are restricted to arch, even in these files.
 #   groups     [glob(s), group], first match wins, default "code". Groups:
 #              arch (the arch layer, in Tock also the chip), entry (board/entry
 #              crates and KMiri configs), build, docs, tests, ignore. arch and
@@ -17,9 +19,8 @@
 #
 # A rule ([[rule]], first match wins): kernel, path (glob or list), optional
 # `match` (regex searched in the marker line and the 11 lines after it; `\A`
-# is the start of the marker line), class (switch / realarch / hook / cut /
-# test / lint), id, why. The rules name the kernel's own functions and files, not
-# KMiri's instructions: only the arch layer may name those.
+# is the start of the marker line), class (switch / realarch / memory / cut /
+# test / lint), id, why. A rule classifies a marker, it does not authorize a call.
 #
 # A plain change ([[plain]], first match wins): kernel, path (glob or list),
 # why. Code outside the arch layer that the fork changed without a marker, so
@@ -39,6 +40,17 @@ groups = [
   [["osdk/*", "Makefile", "tools/*", ".vscode/*", "*Cargo.toml", "*Cargo.lock", "*kmiri.toml"], "build"],
 ]
 
+[kernel.asterinas.memory]
+"ostd/src/cpu/local/dyn_cpu_local.rs" = ["pool_born", "object_born", "object_died"]
+"ostd/src/cpu/local/mod.rs" = ["pool_born", "link_section_copy"]
+"ostd/src/mm/dma/util.rs" = ["dma_map", "dma_unmap"]
+"ostd/src/mm/frame/allocator.rs" = ["alloc_pages"]
+"ostd/src/mm/frame/meta.rs" = ["alloc_pages", "dealloc_pages", "pool_born", "object_born"]
+"ostd/src/mm/heap/mod.rs" = ["object_born", "object_died"]
+"ostd/src/mm/heap/slab.rs" = ["pool_born"]
+"ostd/src/mm/page_table/boot_pt.rs" = ["pool_born"]
+"ostd/src/mm/page_table/node/mod.rs" = ["pool_born"]
+
 [kernel.dragonos]
 path = "DragonOS"
 upstream = "https://github.com/DragonOS-Community/DragonOS.git"
@@ -51,6 +63,13 @@ groups = [
   [["tools/kmiri/kmiri_main.rs", "tools/kmiri/*.toml", "tools/kmiri/init.c"], "entry"],
   [["tools/*", "*Cargo.toml", "*Cargo.lock", "*.json"], "build"],
 ]
+
+[kernel.dragonos.memory]
+"kernel/src/mm/allocator/buddy.rs" = ["alloc_pages", "dealloc_pages", "pool_born", "pool_died"]
+"kernel/src/mm/allocator/bump.rs" = ["alloc_pages", "pool_born"]
+"kernel/src/mm/allocator/kernel_allocator.rs" = ["object_born", "object_died"]
+"kernel/src/mm/vmalloc.rs" = ["pool_born", "pool_died"]
+"kernel/src/driver/virtio/virtio_impl.rs" = ["dma_map", "dma_unmap"]
 
 [kernel.tock]
 path = "tock"
@@ -68,6 +87,12 @@ groups = [
   [["*Cargo.toml", "*Cargo.lock"], "build"],
 ]
 
+[kernel.tock.memory]
+"kernel/src/process_standard.rs" = ["object_born", "object_died"]
+"kernel/src/utilities/dma_slice.rs" = ["dma_map", "dma_unmap"]
+"chips/virtio/src/queues/split_queue.rs" = ["dma_map"]
+"chips/virtio/src/devices/virtio_gpu/mod.rs" = ["dma_map", "dma_unmap"]
+
 [kernel.blueos]
 path = "blueos/kernel"
 upstream = "https://github.com/vivoblueos/kernel.git"
@@ -80,6 +105,9 @@ groups = [
   [["kernel/kernel/src/boards/kmiri/*", "kernel/kconfig/config/kmiri/*"], "entry"],
   [["build/*", "external/*", "*BUILD.gn", "*.gni"], "build"],
 ]
+
+[kernel.blueos.memory]
+"kernel/kernel/src/allocator/mod.rs" = ["object_born", "object_died", "object_realloc_begin", "object_realloc_end"]
 
 # ---------------------------------------------------------------- Asterinas
 [[rule]]
@@ -191,10 +219,27 @@ why = "进信号处理函数前清 x86 标志寄存器的方向位"
 
 [[rule]]
 kernel = "asterinas"
-path = "ostd/src/mm/memory_hooks.rs"
-class = "hook"
-id = "A-hooks"
-why = "内存钩子的唯一切换点：原生为空操作，KMiri 用 arch/miri/memory_hooks.rs"
+path = ["ostd/src/cpu/local/dyn_cpu_local.rs",
+  "ostd/src/cpu/local/mod.rs",
+  "ostd/src/mm/dma/util.rs",
+  "ostd/src/mm/frame/allocator.rs",
+  "ostd/src/mm/frame/meta.rs",
+  "ostd/src/mm/heap/mod.rs",
+  "ostd/src/mm/heap/slab.rs",
+  "ostd/src/mm/page_table/boot_pt.rs",
+  "ostd/src/mm/page_table/node/mod.rs"]
+match = '\A\s*#\[cfg\(miri\)\]\s*(?!\s*crate::arch::mm::write_bytes)'
+class = "memory"
+id = "A-memory"
+why = "按实际交接登记早期页帧、块、对象和逐页 DMA 映射，元数据初始化前不重复登记"
+
+[[rule]]
+kernel = "asterinas"
+path = "ostd/src/cpu/local/mod.rs"
+match = 'copy_nonoverlapping|copy_cpu_local_section'
+class = "switch"
+id = "A-cpu-local"
+why = "原生复制字节，KMiri 在架构层逐个复制每 CPU 变量以保留指针来源"
 
 [[rule]]
 kernel = "asterinas"
@@ -202,6 +247,11 @@ path = "ostd/src/mm/frame/allocator.rs"
 class = "cut"
 id = "A-memop"
 why = "整页清零改调解释器的整块内存操作（逐字节解释太慢）"
+
+[[plain]]
+kernel = "asterinas"
+path = ["ostd/src/mm/dma/dma_coherent.rs", "ostd/src/mm/dma/dma_stream.rs", "ostd/src/mm/dma/util.rs"]
+why = "把 DMA 方向作为类型参数传给 prepare_dma，原生映射、拆分和释放流程不变"
 
 [[rule]]
 kernel = "asterinas"
@@ -222,13 +272,6 @@ why = "修内核的 bug：.init_array 里的函数按 C 调用约定调用（原
 
 [[plain]]
 kernel = "asterinas"
-path = ["ostd/src/mm/mod.rs", "ostd/src/cpu/local/dyn_cpu_local.rs", "ostd/src/cpu/local/mod.rs",
-  "ostd/src/mm/dma/dma_coherent.rs", "ostd/src/mm/dma/dma_stream.rs", "ostd/src/mm/dma/util.rs", "ostd/src/mm/frame/allocator.rs", "ostd/src/mm/frame/meta.rs",
-  "ostd/src/mm/heap/mod.rs", "ostd/src/mm/heap/slab.rs", "ostd/src/mm/page_table/boot_pt.rs", "ostd/src/mm/page_table/node/mod.rs"]
-why = "调用 mm/memory_hooks.rs（原生为空操作）：页帧、内存块、对象、DMA 缓冲区；每 CPU 数据段的拷贝在原生架构上仍是 copy_nonoverlapping"
-
-[[plain]]
-kernel = "asterinas"
 path = "ostd/src/panic.rs"
 why = "把默认 panic 处理的函数体拆成 default_panic_handler，好让 A-panic 那处也调它；行为不变"
 
@@ -236,6 +279,11 @@ why = "把默认 panic 处理的函数体拆成 default_panic_handler，好让 A
 kernel = "asterinas"
 path = "ostd/src/boot/smp.rs"
 why = "只放宽可见性：移植层启动其余 CPU 时要读栈大小、栈顶和每 CPU 区地址"
+
+[[plain]]
+kernel = "asterinas"
+path = "ostd/src/mm/page_table/node/mod.rs"
+why = "在仅 KMiri 的调用中限定常量路径，避免 cfg 下的导入差异"
 
 [[plain]]
 kernel = "asterinas"
@@ -279,10 +327,17 @@ why = "静态分支：原生靠改写指令（内联汇编）决定走哪边，K
 
 [[rule]]
 kernel = "dragonos"
-path = "kernel/src/mm/memory_hooks.rs"
-class = "hook"
-id = "D-hooks"
-why = "内存钩子的唯一切换点：原生为空操作，KMiri 用 arch/kmiri/memory_hooks.rs"
+path = ["kernel/src/mm/allocator/buddy.rs",
+  "kernel/src/mm/allocator/bump.rs",
+  "kernel/src/mm/allocator/kernel_allocator.rs",
+  "kernel/src/mm/vmalloc.rs",
+  "kernel/src/driver/virtio/virtio_impl.rs",
+  "kernel/src/mm/allocator/buddy/compaction/selftest.rs",
+  "kernel/src/mm/allocator/buddy/reporting/selftest.rs",
+  "kernel/src/mm/vmalloc/selftest.rs"]
+class = "memory"
+id = "D-memory"
+why = "在系统分配器、vmalloc 和 virtio HAL 直接登记内存，自测在已持有的块内分配时不重复登记"
 
 [[rule]]
 kernel = "dragonos"
@@ -444,15 +499,13 @@ why = "修内核的 bug：virtio 控制台的中断处理从不应答设备（�
 
 [[plain]]
 kernel = "dragonos"
-path = "kernel/src/libs/align.rs"
-why = "KMiri 用的较新编译器没有 core::ptr::Unique，改用 NonNull，并补上同样的 Send/Sync"
+path = "kernel/src/driver/virtio/virtio_impl.rs"
+why = "删除已移除的 memory_hooks 导入，改用架构层直接原语；原生 DMA 流程不变"
 
 [[plain]]
 kernel = "dragonos"
-path = ["kernel/src/mm/mod.rs", "kernel/src/driver/virtio/virtio_impl.rs", "kernel/src/mm/allocator/buddy.rs", "kernel/src/mm/allocator/bump.rs",
-  "kernel/src/mm/allocator/buddy/compaction/selftest.rs", "kernel/src/mm/allocator/buddy/reporting/selftest.rs",
-  "kernel/src/mm/allocator/kernel_allocator.rs", "kernel/src/mm/vmalloc.rs", "kernel/src/mm/vmalloc/selftest.rs"]
-why = "调用 mm/memory_hooks.rs（原生为空操作）：页、vmalloc 区间、slab 对象、DMA 缓冲区；Tracked 字段说明要不要调，原生不占空间"
+path = "kernel/src/libs/align.rs"
+why = "KMiri 用的较新编译器没有 core::ptr::Unique，改用 NonNull，并补上同样的 Send/Sync"
 
 [[plain]]
 kernel = "dragonos"
@@ -467,10 +520,13 @@ why = "改调各架构都有的 get_syscall_return()，x86-64 上读的仍是 ra
 # ---------------------------------------------------------------- Tock
 [[rule]]
 kernel = "tock"
-path = "kernel/src/memory_hooks.rs"
-class = "hook"
-id = "T-hooks"
-why = "内存钩子的唯一切换点：原生和宿主目标上的 cargo miri test 为空操作，KMiri 用 arch/kmiri/src/memory_hooks.rs"
+path = ["kernel/src/process_standard.rs",
+  "kernel/src/utilities/dma_slice.rs",
+  "chips/virtio/src/queues/split_queue.rs",
+  "chips/virtio/src/devices/virtio_gpu/mod.rs"]
+class = "memory"
+id = "T-memory"
+why = "仅裸机 Miri 目标登记进程对象和 DMA 范围，普通宿主 Miri 测试不调用这些原语"
 
 [[rule]]
 kernel = "tock"
@@ -478,21 +534,6 @@ path = "kernel/src/utilities/static_ref.rs"
 class = "cut"
 id = "T-staticref"
 why = "寄存器地址在 const 里写成整数，解释器不能直接解引用；运行时按同一地址重新取指针"
-
-[[plain]]
-kernel = "tock"
-path = "kernel/src/lib.rs"
-why = "声明 memory_hooks 模块"
-
-[[plain]]
-kernel = "tock"
-path = "kernel/src/process_standard.rs"
-why = "调用 memory_hooks（原生为空操作）：grant 指针表、回调队列、进程结构体、每个 grant"
-
-[[plain]]
-kernel = "tock"
-path = ["kernel/src/utilities/dma_slice.rs", "chips/virtio/src/*"]
-why = "调用 memory_hooks（原生为空操作）；dma_slice.rs 为了带上方向，把 new 拆出一个私有的 new_with_direction"
 
 # ---------------------------------------------------------------- BlueOS
 [[rule]]
@@ -511,15 +552,10 @@ why = "原生入口 _start 是裸函数（内联汇编），KMiri 用移植层�
 
 [[rule]]
 kernel = "blueos"
-path = "kernel/kernel/src/allocator/memory_hooks.rs"
-class = "hook"
-id = "B-hooks"
-why = "内存钩子的唯一切换点：原生为空操作，KMiri 用 arch/kmiri/memory_hooks.rs"
-
-[[plain]]
-kernel = "blueos"
-path = "kernel/kernel/src/allocator/mod.rs"
-why = "调用 allocator/memory_hooks.rs（原生为空操作）：分配、释放、重新分配的每个入口"
+path = ["kernel/kernel/src/allocator/mod.rs"]
+class = "memory"
+id = "B-memory"
+why = "仅 KMiri 板在分配、释放和重分配入口直接登记对象"
 
 [[plain]]
 kernel = "blueos"
@@ -540,3 +576,13 @@ why = "单元测试的运行函数：能从命令行按名字挑测试、列名�
 kernel = "blueos"
 path = ["kernel/infra/src/iheap.rs", "kernel/infra/src/intrusive.rs", "kernel/kernel/src/sync/*", "kernel/kernel/src/thread/builder.rs", "kernel/kernel/src/time/timer.rs"]
 why = "语法：impl const Trait 改成 const impl Trait，KMiri 用的较新编译器只认后一种；BlueOS 的编译器两种都认"
+
+[[plain]]
+kernel = "tock"
+path = "kernel/src/process_standard.rs"
+why = "保留原始分配游标，单独保存各对象的起始指针"
+
+[[plain]]
+kernel = "tock"
+path = "kernel/src/utilities/dma_slice.rs"
+why = "区分可写和只读 DMA 借用，共用带方向的构造函数，原生保留原有屏障"

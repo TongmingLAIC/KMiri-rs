@@ -4,10 +4,10 @@
 
 | 新内核的特征 | 优先参考 | 关键文件和适用范围 |
 | --- | --- | --- |
-| 有页表、任务和完整启动链，从设备树找设备，没有“无类型页帧”的概念 | DragonOS | `DragonOS/tools/kmiri/` 的 README、`package.sh`、`kmiri_main.rs`、`run.sh` 和 `kmiri.toml` 将内核包装为独立可解释的 bin。`DragonOS/kernel/src/arch/mod.rs` 是切换点。移植层在同目录 `kmiri/`：`memory_hooks.rs` 实现内存钩子并声明内存类原语，`primitives.rs` 声明并包装其余原语，`init/` 负责引导和设备树，`interrupt/` 是中断入口、设备线和核间中断，`process/`、`user.rs`、`time.rs`、`mm/` 各管一块。从 0 号 CPU 经原生 init 路径进入用户程序，磁盘和多核另有配置。 |
-| 有页表，分层页分配器，每 CPU 变量放在链接段里，自带内核测试框架 | Asterinas | 移植层在 `asterinas/ostd/src/arch/miri/`，另有 `asterinas/kernel/core/src/arch/miri/` 等几处（完整列表见 `tool/port-neutral.toml`）。通用代码调用的内存钩子在 `asterinas/ostd/src/mm/memory_hooks.rs`（原生为空操作），实现在移植层的 `memory_hooks.rs`；其余三个内核一样。聚合仓库的 `tests/init/` 是 OSDK 测试内核，`tests/asterinas.toml` 是共用机器，专用案例以 `kmiri/Makefile` 选用的配置为准。 |
-| 无页表，固定板级布局，单核，有用户进程和内存保护 | Tock | `tock/arch/kmiri/src/` 的 `machine.rs`（原语）、`interrupts.rs`、`syscall.rs`、`mpu.rs`，`tock/chips/kmiri_chip/`，`tock/boards/kmiri/`。可运行的两块板在 `tock/boards/configurations/kmiri/`：`kmiri-test-kernel` 跑内核自测，`kmiri-test-ci` 带应用。看 `tock/kernel/src/process_standard.rs` 如何调用 `memory_hooks`。 |
-| 无页表的多核 RTOS，自定义 target、非 Cargo 构建、原地 realloc，没有设备 | BlueOS | 先看 `blueos/README.md`、`blueos/run.sh`、`blueos/kmiri.toml`，再看 `blueos/kernel/kernel/kernel/src/` 下的 `arch/kmiri/`、`boards/kmiri/`、`allocator/memory_hooks.rs`。这是四个里最小的移植层。GN/Ninja 生成解释命令，使用目标专用 sysroot。区分此路径和早期 `vivo-blueos/`。 |
+| 有页表、任务和完整启动链，从设备树找设备，没有“无类型页帧”的概念 | DragonOS | `DragonOS/tools/kmiri/` 的 README、`package.sh`、`kmiri_main.rs`、`run.sh` 和 `kmiri.toml` 将内核包装为独立可解释的 bin。`DragonOS/kernel/src/arch/mod.rs` 是切换点。移植层在同目录 `kmiri/`：`primitives.rs` 声明全部原语，页分配器、heap、vmalloc 和 virtio DMA 在实际边界直接调用内存原语，`init/` 负责引导和设备树，`interrupt/` 是中断入口、设备线和核间中断，`process/`、`user.rs`、`time.rs`、`mm/` 各管一块。从 0 号 CPU 经原生 init 路径进入用户程序，磁盘和多核另有配置。 |
+| 有页表，分层页分配器，每 CPU 变量放在链接段里，自带内核测试框架 | Asterinas | 移植层在 `asterinas/ostd/src/arch/miri/`，另有 `asterinas/kernel/core/src/arch/miri/` 等几处（完整列表见 `tool/port-neutral.toml`）。内存原语在 `ostd/src/arch/miri/mod.rs` 声明，frame、heap、页表和 DMA 在实际边界直接调用。聚合仓库的 `tests/init/` 是 OSDK 测试内核，`tests/asterinas.toml` 是共用机器，专用案例以 `kmiri/Makefile` 选用的配置为准。 |
+| 无页表，固定板级布局，单核，有用户进程和内存保护 | Tock | `tock/arch/kmiri/src/` 的 `machine.rs`（原语）、`interrupts.rs`、`syscall.rs`、`mpu.rs`，`tock/chips/kmiri_chip/`，`tock/boards/kmiri/`。可运行的两块板在 `tock/boards/configurations/kmiri/`：`kmiri-test-kernel` 跑内核自测，`kmiri-test-ci` 带应用。看 `tock/kernel/src/process_standard.rs` 和 `kernel/src/utilities/dma_slice.rs` 如何在实际边界直接调用原语。 |
+| 无页表的多核 RTOS，自定义 target、非 Cargo 构建、原地 realloc，没有设备 | BlueOS | 先看 `blueos/README.md`、`blueos/run.sh`、`blueos/kmiri.toml`，再看 `blueos/kernel/kernel/kernel/src/` 下的 `arch/kmiri/`、`boards/kmiri/`、`allocator/mod.rs` 的 KMiri 分支。这是四个里最小的移植层。GN/Ninja 生成解释命令，使用目标专用 sysroot。区分此路径和早期 `vivo-blueos/`。 |
 | 只验证 Rust 模块，依赖 C 或外部实现 | Linux / Redox | `linux/makefile.local`、`linux/rust/Makefile`、`book/src/appendix/rust-for-linux.md` 区分单元测试、doctest、Rust 替身与 UML passthrough。标清 C 代码的检查边界。`Redox/kmiri.toml` 只给布局等配置，`Redox/rmm/src/main.rs` 使用 EmulateArch，不能凭两者推断整核已接入。 |
 
 编译目标沿用内核自己的（星绽、DragonOS 是 x86-64，Tock、BlueOS 是 RISC-V 64）。它只决定数据布局和系统调用号这类约定，KMiri 的原语和机器不随它变。
@@ -55,7 +55,7 @@
 
 **移植层外面**：`python3 tool/port-audit.py --kernel <name>`。
 
-- 纳入主仓库维护的新 fork，按 `tool/port-audit.toml` 添加 `[kernel.<name>]`，核实 path、真实 upstream/branch、分叉基点 base、markers 和 groups。groups 和 `[[rule]]` 均按首次匹配，规则用窄路径及上下文，写明 id、why。分类为 switch（切换点）、realarch（把选中真实架构的条件改成“且不是 KMiri”）、hook（通知钩子）、test、lint 或 cut（硬件裁剪或逻辑改动）。对 cut 优先消除行为差异，避免用整目录豁免掩盖问题。
+- 纳入主仓库维护的新 fork，按 `tool/port-audit.toml` 添加 `[kernel.<name>]`，核实 path、真实 upstream/branch、分叉基点 base、markers 和 groups。groups 和 `[[rule]]` 均按首次匹配，规则用窄路径及上下文，写明 id、why。分类为 switch（切换点）、realarch（把选中真实架构的条件改成“且不是 KMiri”）、memory（实际内存边界的原语调用）、test、lint 或 cut（硬件裁剪或逻辑改动）。对 cut 优先消除行为差异，避免用整目录豁免掩盖问题。
 - 没有条件编译、原生构建也会变的改动，每个文件写一条 `[[plain]]` 和理由。
 - 未归类的改动会让工具失败。仅在确需联网重算 merge base 时使用 `--fetch`。
-- 工具比较的是内核仓库 **base 到 HEAD**。另看 `git -C <kernel> diff HEAD` 和 `git -C <kernel> status --short -uall`，逐个读未跟踪文件和跨行 cfg。审计不能覆盖未提交内容或证明原生行为等价。没有可用上游基点时手工核查并标明范围，不为运行审计自行提交。
+- 工具默认比较内核仓库 **base 到 HEAD**。需要验收暂存树时用 `--staged`，它比较 base 到当前 index tree。另看 `git -C <kernel> diff HEAD` 和 `git -C <kernel> status --short -uall`，逐个读未跟踪文件和跨行 cfg。审计不替代原生行为等价验证。没有可用上游基点时手工核查并标明范围，不为运行审计自行提交。

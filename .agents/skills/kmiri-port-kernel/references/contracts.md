@@ -5,7 +5,7 @@
 ## 入口和地址布局
 
 - 查 `eval.rs::entry_fn`。rustc 已选出的入口优先。裸机 `#![no_main]` 可用 `#[unsafe(no_mangle)] fn miri_start(argc: isize, argv: *const *const u8) -> isize`，是安全 Rust ABI。先查本 crate，再查依赖中的唯一导出。让它完成原生入口汇编必需的状态建立，转入同一个 Rust 初始化函数。保留 panic、退出与 idle 语义。
-- 45 个原语都是 `extern "Rust"`，签名从书里抄。`shims/kmiri_sig.rs` 只核对调用约定、非变参和参数个数，参数类型写错查不出来。
+- 35 个原语都是 `extern "Rust"`，签名从书里抄。`shims/kmiri_sig.rs` 只核对调用约定、非变参和参数个数，参数类型写错查不出来。
 - 没有机器描述（`-Zkmiri-toml`）时没有页表，也没有设备，依赖页表的内核会在启动初期停下。
 - 从同一配置的原生链接脚本和 ELF（如 `llvm-nm -n`）列出区间。对照 `mirch/config.rs`、`mirch/config_toml.rs`。显式选择 `page_table`，必填的 `total_mem_size` 是物理地址上限。高基址无 MMU 板需覆盖 RAM 末端并为解释器自顶向下的分配留空间。不要照抄另一块板的容量。显式 `[[memory_map]]` 的 base、len 按页对齐，非空、不重叠，usable 连续覆盖从 0 开始的解释器内核镜像，遗漏范围是空洞。
 - 引导信息在启动信息表里：`miri_start(argc, argv)` 的 `argv[argc + 1]` 指向它，有 CPU 数、内存图、设备、命令行、初始内存盘、控制台寄存器的指针和启动页表的根，格式见书里的“启动信息表”。入口第一件事就是存下这个指针，之后才能输出。没有 ACPI 表和设备树；只认设备树的内核在移植层里用这张表拼一棵，见 DragonOS 的 `init/device_tree.rs`。

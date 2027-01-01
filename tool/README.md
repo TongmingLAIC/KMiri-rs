@@ -107,8 +107,8 @@ configuration, each put into one of six classes by the rules in the same file:
   the kernel has once per architecture is selected here;
 - realarch: a condition of the kernel's own that selects one real architecture;
   KMiri is taken out of it and goes where the other architectures go;
-- hook: a bookkeeping notification at an allocator or DMA boundary (a no-op
-  natively);
+- memory: a direct KMiri primitive call at an allocator, process-memory, or DMA
+  boundary. The call is guarded by the kernel's KMiri configuration;
 - cut: a hardware cut or a logic change;
 - test: tests and debugging aids;
 - lint: an attribute that only silences a warning.
@@ -126,17 +126,17 @@ reason, and a rule that matches nothing make the script exit with status 1:
 decide, and write the reason into `tool/port-audit.toml`. A shallow submodule
 lacks the upstream base; `--fetch` gets it.
 
-Only the arch layer may name KMiri's instructions (such as `kern_miri_power_off`),
-and only it and the KMiri board or entry may name the architecture module
-(`arch::kmiri`, `arch::miri`, Tock's crates `kmiri` and `kmiri_chip`), in a `use`
-tree too. The script also fails if any other code of the fork's HEAD does: Rust,
-C, assembly, or a patch of a library. It does not see the module under another
-name (`use crate::arch as a`). Generic code calls functions with neutral names
-instead: the memory hooks, which do nothing by default and which the arch layer
-implements, or a function that every architecture has. The few places where
-KMiri needs other code than hardware are listed as switches or cuts.
+Only the arch layer may name KMiri's hardware and control primitives (such as
+`kern_miri_power_off`). Memory-accounting primitives are the exception by
+design: the allocator, process-memory, and DMA code calls the primitive at the
+actual ownership boundary, while the declaration and KMiri-specific ABI remain
+in the arch layer or the kernel's KMiri module. The script still fails if
+unrelated code names a KMiri module or primitive. The few places where KMiri
+needs other code than hardware are listed as memory, switches, or cuts.
 `tool/test-port-audit.py` is the self-test; CI runs only that, so run the audit
 itself after a change to a kernel.
+`tool/test-blueos-run.py` exercises the BlueOS runner's completion-status gate
+with normal, unsupported, timeout, and UB outcomes.
 
 # Is a port layer free of real hardware?
 

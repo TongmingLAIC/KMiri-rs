@@ -4,7 +4,8 @@
 #   ./run.sh setup        once: patched std, Miri sysroot, gnrt
 #   ./run.sh build        build the kernel's dependencies for the kmiri board
 #   ./run.sh test [SECS]  interpret the unit-test kernel (default timeout 3000 s);
-#                         exits 1 if undefined behavior is reported
+#                         exits 1 if undefined behavior is reported or the
+#                         kernel does not reach its normal completion marker
 #   ./run.sh list         print the names of the unit tests
 #   ./run.sh sweep [SECS] [JOBS]
 #                         interpret the kernel once per test, JOBS at a time
@@ -20,7 +21,7 @@
 # runs, in libtest form: name filters, --exact; default: all).
 set -euo pipefail
 
-HERE=$(cd "$(dirname "$0")" && pwd)
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 KERNEL=${BLUEOS_KERNEL:-$HERE/kernel}
 WORK=${BLUEOS_WORK:-$HERE/work}
 export RUSTUP_TOOLCHAIN=nightly-2026-11-16
@@ -109,13 +110,21 @@ plain() {
 }
 
 run_test() {
-    local log ub
+    local log ub unsupported end
     log=$(mktemp)
     interpret "${1:-3000}" "$log" show
     ub=$(plain "$log" | grep -c '^error: Undefined Behavior' || true)
-    echo "== passed: $(grep -c '^\[       OK \]' "$log"), undefined behavior reported: $ub, end: $END"
+    unsupported=$(plain "$log" | grep -c '^error: unsupported operation' || true)
+    end=$END
+    echo "== passed: $(grep -c '^\[       OK \]' "$log"), undefined behavior reported: $ub, unsupported operations: $unsupported, end: $end"
     rm -f "$log"
-    [ "$ub" = 0 ]
+    if [ "$ub" != 0 ]; then
+        return 1
+    fi
+    if [ "$end" != done ]; then
+        echo "kernel test did not reach its normal completion marker (end: $end)" >&2
+        return 1
+    fi
 }
 
 list() {
@@ -182,15 +191,17 @@ sweep() {
     echo "== $(wc -l <"$dir/results.tsv") results in $dir/results.tsv, logs in $dir/logs"
 }
 
-case ${1:-} in
-setup) setup ;;
-build) build ;;
-test) run_test "${2:-}" ;;
-list) list ;;
-sweep) sweep "${2:-}" "${3:-}" ;;
-sweep-one) sweep_one "$2" "$3" ;;
-*)
-    sed -n '2,20p' "$0" | sed '/^set /d'
-    exit 2
-    ;;
-esac
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    case ${1:-} in
+    setup) setup ;;
+    build) build ;;
+    test) run_test "${2:-}" ;;
+    list) list ;;
+    sweep) sweep "${2:-}" "${3:-}" ;;
+    sweep-one) sweep_one "$2" "$3" ;;
+    *)
+        sed -n '2,20p' "$0" | sed '/^set /d'
+        exit 2
+        ;;
+    esac
+fi

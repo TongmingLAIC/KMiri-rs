@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Port audit: what each kernel's KMiri port changes, outside its arch layer.
 
-    tool/port-audit.py [--kernel NAME]... [--fetch] [--md OUT.md] [--tsv OUT.tsv]
+    tool/port-audit.py [--kernel NAME]... [--fetch] [--staged] [--md OUT.md] [--tsv OUT.tsv]
 
 For every kernel in tool/port-audit.toml the script compares the kernel fork
 (the submodule as checked out in this repository) with the upstream commit it
@@ -10,15 +10,16 @@ board or entry crates, build files, docs, tests, other code). In the other
 code (and in the entry crates) it finds each line the fork added that tests the KMiri configuration
 (`cfg(miri)`, `cfg_attr(miri, ...)`, `cfg!(miri)`, a `not(miri)` on a line of
 its own or in a `cfg_select!`, and the kernel's own markers such as
-`target_board = "kmiri"`) and puts it into one of five classes by the rules of
+`target_board = "kmiri"`) and puts it into one of six classes by the rules of
 the config file:
 
   switch  the switch point: the arch layer or the KMiri entry is selected
   realarch  a condition of the kernel's own that selects one real architecture:
           KMiri is taken out of it and goes where the other architectures go
-  hook    a bookkeeping notification at an allocator or DMA boundary
+  memory  memory primitives and their bookkeeping at allocator and DMA sites
   cut     a hardware cut or a logic change (code that runs differently)
   test    tests and debugging aids
+  lint    changes to warning attributes only
 
 Changed code lines outside the arch layer in a hunk (a run of changed lines)
 without any marker are counted too (`unconditional`): they change the native
@@ -30,12 +31,14 @@ A line no rule covers and a file no `[[plain]]` entry covers are
 `unclassified`: the run then exits with status 1, so no change slips into the
 table without a decision. So it does if a rule or an entry matches nothing.
 
-Only the architecture layer (the group arch) may name KMiri's instructions
-(`kern_miri_*`), and only it and the entry may name the architecture module
-(`arch::kmiri`, `arch::miri`, also in a `use` tree, and for a port in crates of
-its own the crates, `crates` in the config). Any other source file or patch
-(SOURCES), changed by the fork or not, that does is an error too, in code as in
-a comment.
+Hardware primitives belong to the architecture layer. An allocator or driver
+may name only the memory primitives listed for that exact path in the config.
+The former memory_hooks modules and export bridge are forbidden everywhere.
+Only the arch layer and the entry may name the architecture module
+(`arch::kmiri`, `arch::miri`, also in a `use` tree, and the crates listed in
+`crates`). This covers every source and patch, including unchanged lines.
+The default input is HEAD. --staged reads the index of each kernel instead,
+including additions and deletions, and reports its tree ID.
 Not seen: the module under another name (`use crate::arch as a; a::kmiri`,
 `self::kmiri`, `#[path]`). Its selection in the kernel's `arch/mod.rs` is of that
 kind; it stands under a marker and so in the table, as a switch.
@@ -59,8 +62,8 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CLASSES = ["switch", "realarch", "hook", "cut", "test", "lint"]
-CLASS_ZH = {"switch": "切换点", "realarch": "排除真机架构的条件", "hook": "记账通知钩子", "cut": "硬件裁剪或逻辑改动",
+CLASSES = ["switch", "realarch", "memory", "cut", "test", "lint"]
+CLASS_ZH = {"switch": "切换点", "realarch": "排除真机架构的条件", "memory": "内存原语与登记", "cut": "硬件裁剪或逻辑改动",
             "test": "测试调试", "lint": "只影响警告的标注", "unclassified": "未归类", "n/a": "—"}
 GROUP_ZH = {"arch": "arch 层", "entry": "入口/板级", "build": "构建与工具",
             "docs": "文档", "tests": "测试与夹具", "code": "arch 外代码", "ignore": "忽略"}
@@ -103,10 +106,10 @@ def marker_re(k):
     return re.compile(r"(\b(cfg(_attr)?!?|all|any|not)\s*\(|target\.')[^\n]*(" + words + r")|^\s*miri,?\s*$")
 
 
-def added_lines(repo, base, path):
+def added_lines(repo, base, path, rev):
     """(new line number, text, hunk number) of every line the fork added to `path`."""
     out, ln, h = [], 0, 0
-    for l in git(repo, "diff", "-U0", "--no-color", base, "HEAD", "--", path).splitlines():
+    for l in git(repo, "diff", "-U0", "--no-color", base, rev, "--", path).splitlines():
         m = re.match(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@", l)
         if m:
             ln, h = int(m.group(1)), h + 1
@@ -120,14 +123,19 @@ def added_lines(repo, base, path):
 SOURCES = ["*.rs", "*.rs.template", "*.patch", "*.diff", "*.c", "*.h", "*.cc", "*.cpp", "*.hpp", "*.S", "*.s"]
 # What names KMiri's instructions, and what names its architecture module;
 # `ARCH_TREE` is the start of a `use` tree that may name the module further in.
-INSTRUCTION = r"\bkern_miri_|\bmiri_asm\b"
+INSTRUCTION = re.compile(r"\bkern_miri_\w*|\bmiri_asm\b")
+MEMORY = {
+    "alloc_pages", "dealloc_pages", "pool_born", "pool_died", "object_born", "object_died",
+    "object_realloc_begin", "object_realloc_end", "dma_map", "dma_unmap", "link_section_copy",
+}
+RETIRED = re.compile(r"\b(?:tock_)?memory_hooks?(?:\b|_)")
 ARCH_MODULE = r"\barch\s*::\s*k?miri\b"
 ARCH_TREE = re.compile(r"\barch\s*::\s*\{")
 
 
-def spoken(text, crates=(), entry=False):
+def spoken(text, crates=(), entry=False, allowed=()):
     """The offsets in the source `text` where it names them; in the `entry`, the instructions only."""
-    at = {m.start() for m in re.finditer(INSTRUCTION, text)}
+    at = {m.start() for m in INSTRUCTION.finditer(text) if m[0] not in allowed}
     if entry:
         return sorted(at)
     at |= {m.start() for m in re.finditer(ARCH_MODULE, text)}
@@ -145,23 +153,41 @@ def spoken(text, crates=(), entry=False):
     return sorted(at)
 
 
-def speaks(repo, groups, crates=()):
-    """(path, line number, text) of every line that names them and may not."""
-    words = [a for w in ("miri", *crates) for a in ("-e", w)]
-    r = subprocess.run(["git", "-C", str(repo), "grep", "--no-color", "-lz", *words, "HEAD", "--", *SOURCES],
+def speaks(repo, groups, crates, memory, rev):
+    """Report violations and require each configured memory call to be present."""
+    remaining = {(path, "kern_miri_" + op) for path, ops in memory.items() for op in ops}
+    for path, ops in memory.items():
+        if not ops or set(ops) - MEMORY:
+            sys.exit(f"{path}: expected memory primitives, got {ops}")
+    words = [a for w in ("miri", "memory_hook", *crates) for a in ("-e", w)]
+    r = subprocess.run(["git", "-C", str(repo), "grep", "--no-color", "-lz", *words, rev, "--", *SOURCES],
                        capture_output=True)
     if r.returncode > 1:
         sys.exit(f"git grep in {repo}: {r.stderr.decode(errors='replace').strip()}")
     out = []
+    # Reject even an empty hook module. The grep below also catches an
+    # inlined module, use, or link/export name in any layer.
+    for path in git(repo, "ls-tree", "-r", "--name-only", rev).splitlines():
+        if path.endswith(".rs") and RETIRED.fullmatch(Path(path).stem):
+            out.append((path, 1, "retired memory hook module"))
     for name in r.stdout.decode("utf-8", errors="replace").split("\0")[:-1]:
         head, path = name.split(":", 1)
-        assert head == "HEAD", name
+        assert head == rev, name
         may = {g for pats, g in groups if glob_match(path, pats)}
-        if "arch" in may:
-            continue
         text = git(repo, "show", name)
+        at = {m.start() for m in RETIRED.finditer(text)}
+        if "arch" not in may:
+            allowed = {"kern_miri_" + op for op in memory.get(path, ())}
+            at.update(spoken(text, crates, "entry" in may, allowed))
+            # A declaration or import alone does not register an object or DMA range.
+            if allowed:
+                code = re.sub(r"//[^\n]*|/\*.*?\*/", " ", text, flags=re.S)
+                for m in re.finditer(r"\b(fn\s+)?(kern_miri_\w+)\s*\(", code):
+                    if not m[1]:
+                        remaining.discard((path, m[2]))
         lines = text.split("\n")
-        out += [(path, ln, lines[ln - 1].strip()) for ln in sorted({text.count("\n", 0, i) + 1 for i in spoken(text, crates, "entry" in may)})]
+        out += [(path, ln, lines[ln - 1].strip()) for ln in sorted({text.count("\n", 0, i) + 1 for i in at})]
+    out += [(path, 1, f"missing direct call to {op}") for path, op in sorted(remaining)]
     return out
 
 
@@ -176,16 +202,17 @@ def classify(rules, name, path, context):
     return "unclassified", "", ""
 
 
-def audit(name, k, rules, plain, fetch):
+def audit(name, k, rules, plain, fetch, staged):
     repo = ROOT / k["path"]
     if not (repo / ".git").exists():
         sys.exit(f"{name}: {repo} is not checked out (git submodule update --init {k['path']})")
-    head = git(repo, "rev-parse", "HEAD").strip()
+    rev = git(repo, "write-tree").strip() if staged else "HEAD"
+    head = rev if staged else git(repo, "rev-parse", "HEAD").strip()
     base = base_of(name, k, repo, fetch)
     mre = marker_re(k)
     groups = k.get("groups", [])
     files, sites = [], []
-    for l in git(repo, "diff", "--numstat", "--no-renames", base, "HEAD").splitlines():
+    for l in git(repo, "diff", "--numstat", "--no-renames", base, rev).splitlines():
         a, d, path = l.split("\t", 2)
         if a == "-":  # binary
             a = d = "0"
@@ -195,13 +222,13 @@ def audit(name, k, rules, plain, fetch):
         if grp in ("arch", "ignore"):
             continue
         new = None
-        adds = added_lines(repo, base, path)
+        adds = added_lines(repo, base, path, rev)
         marked = set()
         for ln, text, h in adds:
             if not mre.search(text) or text.strip().startswith("//"):
                 continue
             if new is None:
-                new = git(repo, "show", f"HEAD:{path}", check=False).splitlines()
+                new = git(repo, "show", f"{rev}:{path}", check=False).splitlines()
             ctx = "\n".join(new[ln - 1: ln - 1 + k.get("context_lines", 12)])
             if grp in ("code", "entry"):
                 cls, why, rid = classify(rules, name, path, ctx)
@@ -221,11 +248,11 @@ def audit(name, k, rules, plain, fetch):
             if p:
                 p["used"], f["why"] = True, p["why"]
     return {"name": name, "head": head, "base": base, "files": files, "sites": sites,
-            "speaks": speaks(repo, groups, k.get("crates", ()))}
+            "speaks": speaks(repo, groups, k.get("crates", ()), k.get("memory", {}), rev)}
 
 
 def table(results):
-    head = ["内核", "上游基点", "fork 头", "arch 层 文件/行", "入口/板级 文件/行",
+    head = ["内核", "上游基点", "fork 版本", "arch 层 文件/行", "入口/板级 文件/行",
             "arch 外 cfg 处（文件）"] + [CLASS_ZH[c] for c in CLASSES] + \
            ["未归类", "arch 外无条件代码改动 文件/行", "构建与工具 文件/行", "文档与测试 文件/行"]
     rows = []
@@ -257,7 +284,7 @@ def details(r):
     for s in r["sites"]:
         t = s["text"].replace("|", "\\|")[:90]
         out.append(f"| {s['path']}:{s['line']} | {GROUP_ZH[s['group']]} | {CLASS_ZH[s['class']]} | `{t}` | {s['rule']} {s['why']} |")
-    out.append(f"\n### 移植层以外点名 KMiri 的指令或架构模块：{len(r['speaks'])} 处\n")
+    out.append(f"\n### 原语与架构边界违规：{len(r['speaks'])} 处\n")
     out += [f"- {path}:{ln} `{text}`" for path, ln, text in r["speaks"]]
     unc = [f for f in r["files"] if f["group"] == "code" and f["uncond"]]
     if unc:
@@ -272,6 +299,7 @@ def main():
     ap.add_argument("--config", default=str(ROOT / "tool/port-audit.toml"))
     ap.add_argument("--kernel", action="append", help="only this kernel (repeatable)")
     ap.add_argument("--fetch", action="store_true", help="fetch upstream, base = merge base")
+    ap.add_argument("--staged", action="store_true", help="audit the Git index of each kernel, print tree IDs")
     ap.add_argument("--md", help="write the table and the sites here (default stdout)")
     ap.add_argument("--tsv", help="write the sites as TSV here")
     a = ap.parse_args()
@@ -279,12 +307,14 @@ def main():
     cfg = tomllib.loads(Path(a.config).read_text(encoding="utf-8"))
     rules, plain = cfg.get("rule", []), cfg.get("plain", [])
     names = a.kernel or list(cfg["kernel"])
-    results = [audit(n, cfg["kernel"][n], rules, plain, a.fetch) for n in names]
+    results = [audit(n, cfg["kernel"][n], rules, plain, a.fetch, a.staged) for n in names]
     md = "# 移植层审计（tool/port-audit.py）\n\n" + table(results) + "\n" + \
          "\n".join(details(r) for r in results) + "\n"
+    if a.staged:
+        md = md.replace("fork 版本", "暂存树", 1)
     if a.md:
         Path(a.md).write_text(md, encoding="utf-8")
-        print(table(results))
+        print(table(results).replace("fork 版本", "暂存树") if a.staged else table(results))
     else:
         sys.stdout.write(md)
     if a.tsv:
@@ -304,7 +334,7 @@ def main():
     if bad:
         print(f"\n{len(bad)} change(s) to decide in {a.config}:", *bad, sep="\n  ", file=sys.stderr)
     if spoke:
-        print(f"\n{len(spoke)} line(s) that name KMiri's instructions or architecture module and may not:", *spoke, sep="\n  ", file=sys.stderr)
+        print(f"\n{len(spoke)} port boundary violation(s):", *spoke, sep="\n  ", file=sys.stderr)
     return 1 if bad or spoke else 0
 
 
