@@ -8,6 +8,7 @@ use user_flow::*;
 use user_step::{next_syscall, start};
 
 unsafe extern "Rust" {
+    fn kern_miri_user_end(ctx: usize);
     fn kern_miri_user_thread(parent: usize, thread: usize);
     fn kern_miri_user_fork(parent: usize, child: usize);
     fn kern_miri_u_child(func: fn(*const u8), data: *const u8, size: usize);
@@ -38,7 +39,7 @@ fn worker(data: *const u8) {
         unsafe { ptr.write(13) };
         PROCESS.set(std::ptr::null_mut());
         PRIVATE.set(3);
-        unsafe { kern_miri_u_dealloc(ptr, 1, 1) };
+        // _exit leaves the private allocation to process teardown.
         exit(3);
     }
     assert_eq!(pid, 3);
@@ -73,5 +74,6 @@ fn main() {
     worker.values[0] = 3;
     for (id, state) in [(3, &mut child), (2, &mut worker), (1, &mut leader)] {
         assert_eq!(next_syscall(id, state), (EXIT, [id, 0, 0, 0, 0, 0]));
+        unsafe { kern_miri_user_end(id) };
     }
 }
