@@ -13,13 +13,19 @@ for first in child parent; do
         -Zkmiri-toml=dev/test_utils/user-flow.toml --cfg "first=\"$first\"" "$here/fork.rs"
 done
 
-# A positive read of the first byte cannot establish that the gap stayed uninitialized.
-log=$(mktemp "$TMPDIR/fork-uninit.XXXXXXXX")
+# Each negative case must fail for the expected reason after the child resumes.
+log=$(mktemp "$TMPDIR/fork-negative.XXXXXXXX")
 trap 'rm -f "$log"' EXIT
-if "$miri" --edition 2024 --sysroot "$sysroot" -Zmiri-tree-borrows \
-    -Zkmiri-toml=dev/test_utils/user-flow.toml --cfg check_uninit "$here/fork.rs" >"$log" 2>&1; then
-    echo "child read an uninitialized heap byte" >&2
-    exit 1
-fi
-grep -Fq 'flow 1: 57 returned 0' "$log"
-grep -Fq 'memory is uninitialized at [0x1..0x2]' "$log"
+check_child_error() {
+    if "$miri" --edition 2024 --sysroot "$sysroot" -Zmiri-tree-borrows \
+        -Zkmiri-toml=dev/test_utils/user-flow.toml --cfg "$1" "$here/fork.rs" >"$log" 2>&1; then
+        echo "child unexpectedly passed $1" >&2
+        exit 1
+    fi
+    if ! grep -Fq 'flow 1: 57 returned 0' "$log" || ! grep -Fq "$2" "$log"; then
+        cat "$log" >&2
+        exit 1
+    fi
+}
+check_child_error check_uninit 'memory is uninitialized at [0x1..0x2]'
+check_child_error check_protector 'foreign write access would cause the protected tag'

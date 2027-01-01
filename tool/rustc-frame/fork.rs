@@ -17,7 +17,7 @@ unsafe extern "Rust" {
 static SLOT: Cell<*mut u8> = Cell::new(std::ptr::null_mut());
 
 #[inline(never)]
-fn nested(local: &mut u8, buffer: *mut u8) -> isize {
+fn nested(local: &mut u8, buffer: *mut u8, _alias: *mut u8) -> isize {
     let before = (local as *mut u8).addr();
     // The scalar has no address until after fork. Its previous write belongs
     // to the parent even when the child materializes it on its own stack.
@@ -33,6 +33,11 @@ fn nested(local: &mut u8, buffer: *mut u8) -> isize {
     assert_eq!(*local, 7);
     assert_eq!(unsafe { buffer.read() }, 11);
     if pid == 0 {
+        #[cfg(check_protector)]
+        unsafe {
+            // This pointer predates the protected exclusive function argument.
+            _alias.write(8);
+        }
         #[cfg(check_uninit)]
         unsafe {
             // The copied allocation must still reject reads of its tail.
@@ -56,7 +61,8 @@ fn program(_: *const u8) {
     for _ in 0..5 {
         assert_eq!(syscall(123, &[]), 0);
     }
-    let pid = nested(&mut local, heap);
+    let alias = &raw mut local;
+    let pid = nested(&mut local, heap, alias);
     let value = unsafe { heap.read() };
     assert_eq!(unsafe { heap.add(8).cast::<*mut u8>().read() }, heap);
     assert_eq!(unsafe { heap.add(8).cast::<*mut u8>().read().read() }, value);
