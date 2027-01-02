@@ -17,6 +17,7 @@ mod backend;
 #[cfg(not(miri))]
 #[path = "native.rs"]
 mod backend;
+pub mod case_protocol;
 pub mod init;
 #[cfg(miri)]
 pub mod tock;

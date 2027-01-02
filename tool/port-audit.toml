@@ -540,3 +540,431 @@ why = "单元测试的运行函数：能从命令行按名字挑测试、列名�
 kernel = "blueos"
 path = ["kernel/infra/src/iheap.rs", "kernel/infra/src/intrusive.rs", "kernel/kernel/src/sync/*", "kernel/kernel/src/thread/builder.rs", "kernel/kernel/src/time/timer.rs"]
 why = "语法：impl const Trait 改成 const impl Trait，KMiri 用的较新编译器只认后一种；BlueOS 的编译器两种都认"
+
+[kernel.redox]
+path = "Redox"
+upstream = "https://github.com/redox-os/kernel.git"
+upstream_branch = "master"
+base = "6875d39e34c18c9be0730c878116767d1e573ba7"
+markers = ['\bmiri\b', 'kmiri']
+groups = [
+  ["*.md", "docs"],
+  [["src/startup/memory/kmiri.rs", "src/startup/memory/kmiri/*", "rmm/src/kmiri.rs"], "arch"],
+  [["kmiri*.toml", "kmiri.sh", "tools/check-abi.py", "tools/probe.rs"], "entry"],
+  [[".gitignore", "*Cargo.toml", "*Cargo.lock", "rust-toolchain.toml", "targets/*.json"], "build"],
+]
+
+[[rule]]
+kernel = "redox"
+path = "rmm/src/lib.rs"
+match = 'mod kmiri'
+class = "switch"
+id = "redox-rmm-src-lib-switch"
+why = "Select the RMM machine adapter."
+
+[[rule]]
+kernel = "redox"
+path = "rmm/src/allocator/frame/bump.rs"
+match = 'boot_pages'
+class = "hook"
+id = "redox-rmm-src-allocator-frame-bump-hook"
+why = "Register boot pages before RMM clears them."
+
+[[rule]]
+kernel = "redox"
+path = "rmm/src/arch/x86_64.rs"
+match = 'arch::asm|fn (invalidate|table|set_table)'
+class = "switch"
+id = "redox-rmm-src-arch-x86_64-switch"
+why = "Select BSP root tracking and TLB operations."
+
+[[rule]]
+kernel = "redox"
+path = "src/allocator/linked_list.rs"
+match = 'object_(born|died)'
+class = "hook"
+id = "redox-src-allocator-linked_list-hook"
+why = "Report heap object layout on both allocation and free."
+
+[[rule]]
+kernel = "redox"
+path = "src/allocator/mod.rs"
+match = 'pool_born'
+class = "hook"
+id = "redox-src-allocator-mod-hook"
+why = "Register each newly mapped heap segment."
+
+[[rule]]
+kernel = "redox"
+path = "src/arch/x86_64/mod.rs"
+match = 'arch_copy_to_user|dispatch_user_call'
+class = "switch"
+id = "redox-src-arch-x86_64-mod-switch"
+why = "Select faultable user copies."
+
+[[rule]]
+kernel = "redox"
+path = "src/arch/x86_shared/gdt.rs"
+match = 'fn current'
+class = "switch"
+id = "redox-src-arch-x86_shared-gdt-switch"
+why = "Read the active processor’s registered CPU block by logical ID."
+
+[[rule]]
+kernel = "redox"
+path = "src/arch/x86_shared/interrupt/mod.rs"
+match = 'irq_|wait_for_interrupt|asm!'
+class = "switch"
+id = "redox-src-arch-x86_shared-interrupt-mod-switch"
+why = "Select masking and atomic wait primitives."
+
+[[rule]]
+kernel = "redox"
+path = "src/arch/x86_shared/time.rs"
+match = 'monotonic_absolute'
+class = "switch"
+id = "redox-src-arch-x86_shared-time-switch"
+why = "Read the virtual clock."
+
+[[rule]]
+kernel = "redox"
+path = "src/context/arch/x86_64.rs"
+match = 'addr_of|offset_of|InFxsaveAvailable|machine_id|prepare_switch|fn switch_to'
+class = "switch"
+id = "redox-src-context-arch-x86_64-switch"
+why = "Select the machine context and preserve the return frame."
+
+[[rule]]
+kernel = "redox"
+path = "src/context/switch.rs"
+match = 'prepare_switch'
+class = "switch"
+id = "redox-src-context-switch-switch"
+why = "Transfer control after releasing the context reborrow."
+
+[[rule]]
+kernel = "redox"
+path = "src/log.rs"
+match = 'debug::Writer|console|arch.write'
+class = "switch"
+id = "redox-src-log-switch"
+why = "Use the boot console in the kernel writer."
+
+[[rule]]
+kernel = "redox"
+path = "src/main.rs"
+match = 'linker_offsets'
+class = "switch"
+id = "redox-src-main-switch"
+why = "Select the MIR image layout."
+
+[[rule]]
+kernel = "redox"
+path = "src/memory/mod.rs"
+match = 'kmiri::frames'
+class = "hook"
+id = "redox-src-memory-mod-hook"
+why = "Report buddy block handoff and release."
+
+[[rule]]
+kernel = "redox"
+path = "src/panic.rs"
+match = '\A\s*#\[cfg_attr'
+class = "lint"
+id = "redox-src-panic-lint"
+why = "Native stack tracing is unused in KMiri."
+
+[[rule]]
+kernel = "redox"
+path = "src/panic.rs"
+match = 'panic_handler_inner|kmiri::fail'
+class = "switch"
+id = "redox-src-panic-switch"
+why = "Report panics through the machine console and exit with status 2."
+
+[[rule]]
+kernel = "redox"
+path = "src/startup/memory.rs"
+match = 'mod kmiri|args\.stack_size != 0'
+class = "switch"
+id = "redox-src-startup-memory-switch"
+why = "Select the BSP adapter and account for the image stack when there is no separate loader stack."
+
+[[plain]]
+kernel = "redox"
+path = "rmm/src/arch/emulate.rs"
+why = "Existing fork uses unaligned access for emulated storage."
+
+[[plain]]
+kernel = "redox"
+path = "rmm/src/main.rs"
+why = "Existing RMM example tracks the mapper API."
+
+[[plain]]
+kernel = "redox"
+path = "src/arch/x86_64/mod.rs"
+why = "Keep the user copy alias visible to the syscall module."
+
+[[plain]]
+kernel = "redox"
+path = "src/context/arch/x86_64.rs"
+why = "Store the initial call target as a function pointer without changing slot size."
+
+[[plain]]
+kernel = "redox"
+path = "src/context/switch.rs"
+why = "Use shared fixture references and remove redundant scheduler imports and mutability."
+
+[[plain]]
+kernel = "redox"
+path = "src/main.rs"
+why = "The fallback linker macro distinguishes tests from MIR image symbols. Publish secondary CPU IDs only for AArch64 and scheduler tests."
+
+[[plain]]
+kernel = "redox"
+path = "src/memory/mod.rs"
+why = "Check the reserved frame state before the initial reference is published and remove redundant unsafe blocks."
+
+[[plain]]
+kernel = "redox"
+path = "src/startup/mod.rs"
+why = "Avoid manufacturing an empty environment slice from an absent address."
+
+[[plain]]
+kernel = "redox"
+path = "src/arch/x86_64/cache_info.rs"
+why = "Ignore the CPU ID when filtering by cache ID."
+
+[[plain]]
+kernel = "redox"
+path = "src/arch/x86_shared/gdt.rs"
+why = "Preserve the unused stack argument for GDT initialization."
+
+[[plain]]
+kernel = "redox"
+path = "src/arch/x86_shared/idt.rs"
+why = "Drop the unused local APIC import."
+
+[[plain]]
+kernel = "redox"
+path = "src/arch/x86_shared/start.rs"
+why = "Keep the BSP allocator binding immutable and mark the unused NUMA mask."
+
+[[plain]]
+kernel = "redox"
+path = "src/common/aligned_box.rs"
+why = "Select the same allocator for allocation and destruction in tests and kernel builds."
+
+[[plain]]
+kernel = "redox"
+path = "src/context/context.rs"
+why = "Qualify the kernel-only stack deallocator. Reuse file table slot access, retain the backing file and limit the physical stack top to AArch64."
+
+[[plain]]
+kernel = "redox"
+path = "src/context/memory.rs"
+why = "Remove unnecessary token mutability and ignore the unused translated address. Keep the backing file alive for a pending mapping fault."
+
+[[plain]]
+kernel = "redox"
+path = "src/context/mod.rs"
+why = "Remove the unused CPU set import. Remove the unused queue minimum."
+
+[[plain]]
+kernel = "redox"
+path = "src/context/timeout.rs"
+why = "Remove unused event and time imports. Only TimeScheme registers timeouts, so the registry needs no scheme ID."
+
+[[plain]]
+kernel = "redox"
+path = "src/numa.rs"
+why = "Disambiguate bitfield operations and keep the NUMA initialization guard."
+
+[[plain]]
+kernel = "redox"
+path = "src/percpu.rs"
+why = "Keep the next context guard alive through the address space switch."
+
+[[plain]]
+kernel = "redox"
+path = "src/scheme/event.rs"
+why = "Use the safe user copy API without an unsafe block."
+
+[[plain]]
+kernel = "redox"
+path = "src/scheme/sys/memstat.rs"
+why = "Remove unused formatting and scheme imports."
+
+[[plain]]
+kernel = "redox"
+path = "src/scheme/sys/numa.rs"
+why = "Qualify the bitfield CPU membership check and remove stale imports."
+
+[[plain]]
+kernel = "redox"
+path = "src/scheme/user.rs"
+why = "Resolve pending ordinary calls with ENODEV on disconnect and release transferred files outside the queue lock."
+
+[[plain]]
+kernel = "redox"
+path = "src/syscall/futex.rs"
+why = "Key private futexes by address space and virtual address across fork. Retain physical keys for shared mappings."
+
+[[plain]]
+kernel = "redox"
+path = "src/syscall/mod.rs"
+why = "Retain the sixth argument slot for the syscall ABI."
+
+[[plain]]
+kernel = "redox"
+path = "src/syscall/process.rs"
+why = "Remove the unused context import and keep the split token lifetime. Share the initial page mapping without granting bootstrap capabilities to clients."
+
+[[plain]]
+kernel = "redox"
+path = "syscall/src/data.rs"
+why = "Align StdFsCallMeta for u64 slice access and assert its wire layout."
+
+[[rule]]
+kernel = "redox"
+path = ["src/ptrace.rs", "src/scheme/user.rs", "src/context/context.rs"]
+match = '\A\s*#\[cfg_attr\(kmiri_program, expect\(dead_code,'
+class = "lint"
+id = "redox-bootstrap-unused"
+why = "Check expected unused scheduler, debugger and scheme interfaces only in bootstrap programs."
+
+[[rule]]
+kernel = "redox"
+path = "build.rs"
+match = 'kmiri_(program|service)'
+class = "switch"
+id = "redox-console-build"
+why = "Select the Rust program and optional filesystem service only with the temporary manifest."
+
+[[rule]]
+kernel = "redox"
+path = "src/arch/x86_shared/mod.rs"
+match = 'feature = "kmiri"'
+class = "switch"
+id = "redox-active-stack"
+why = "Get an address on the active interpreter stack for the Kstack destruction guard."
+
+[[rule]]
+kernel = "redox"
+path = "src/startup/mod.rs"
+match = 'kmiri_program'
+class = "switch"
+id = "redox-console-idle"
+why = "Observe the bootstrap context after exit when the scheduler returns to idle."
+
+[[plain]]
+kernel = "redox"
+path = "src/acpi/madt/arch/aarch64.rs"
+why = "The GICv3 path uses only the presence of a CPU interface."
+
+[[plain]]
+kernel = "redox"
+path = "src/context/arch/aarch64.rs"
+why = "Remove stale imports and an unnecessary mutable FPU buffer binding."
+
+[[plain]]
+kernel = "redox"
+path = "src/profiling.rs"
+why = "Restrict interrupt stack imports to the x86-64 profiling implementation."
+
+[[plain]]
+kernel = "redox"
+path = "rmm/src/arch/x86_64.rs"
+why = "Keep PAT constants private and expose init_pat only on targets where it is defined."
+
+[[plain]]
+kernel = "redox"
+path = "src/dtb/mod.rs"
+why = "Only RISC-V uses the global DTB lookup."
+
+[[plain]]
+kernel = "redox"
+path = "src/scheme/mod.rs"
+why = "Notify the scheme on socket removal even while blocked callers hold references."
+
+[[plain]]
+kernel = "redox"
+path = "src/scheme/time.rs"
+why = "Omit the constant time scheme ID from timer registrations."
+
+[[rule]]
+kernel = "redox"
+path = "src/arch/x86_shared/ipi.rs"
+match = 'ipi|IpiTarget'
+class = "switch"
+id = "redox-x86-ipi"
+why = "Deliver IPIs through KMiri and drain Redox wakeups and TLB requests in the interrupt entry."
+
+[[rule]]
+kernel = "redox"
+path = "src/allocator/linked_list.rs"
+match = 'kmiri_service|user::active'
+class = "switch"
+id = "redox-allocator-linked_list-switch"
+why = "Delegate private user allocations while a Rust service runs."
+
+[[rule]]
+kernel = "redox"
+path = "src/arch/aarch64/device/cpu/registers/control_regs.rs"
+match = 'cntfrq_el0|cntvct_el0'
+class = "switch"
+id = "redox-arch-aarch64-device-cpu-registers-control_regs-switch"
+why = "Measure stall deadlines in nanoseconds from the machine clock."
+
+[[rule]]
+kernel = "redox"
+path = "src/arch/aarch64/interrupt/mod.rs"
+match = 'asm|irq_|wait_for_interrupt'
+class = "switch"
+id = "redox-arch-aarch64-interrupt-mod-switch"
+why = "Use the machine interrupt mask and wait operations."
+
+[[rule]]
+kernel = "redox"
+path = "src/arch/aarch64/ipi.rs"
+match = 'ipi|IpiTarget|Ordering'
+class = "switch"
+id = "redox-arch-aarch64-ipi-switch"
+why = "Select the machine transport for the Other target."
+
+[[rule]]
+kernel = "redox"
+path = "src/arch/aarch64/misc.rs"
+match = 'get_percpu_block|tpidr_el1'
+class = "switch"
+id = "redox-arch-aarch64-misc-switch"
+why = "Look up the current CPU through its published block."
+
+[[rule]]
+kernel = "redox"
+path = "src/arch/aarch64/mod.rs"
+match = 'CurrentRmmArch|arch_copy|dispatch_user_call|current_stack_ptr'
+class = "switch"
+id = "redox-arch-aarch64-mod-switch"
+why = "Use the machine page format and faultable copy primitive with the ARM syscall frame and active stack check."
+
+[[rule]]
+kernel = "redox"
+path = "src/arch/aarch64/time.rs"
+match = 'monotonic_|NANOS_PER_SEC'
+class = "switch"
+id = "redox-arch-aarch64-time-switch"
+why = "Use the machine nanosecond clock and resolution."
+
+[[rule]]
+kernel = "redox"
+path = "src/context/arch/aarch64.rs"
+match = 'offset_of|machine_id|fp_save|fp_load|switch_to|prepare_switch|stack_top'
+class = "switch"
+id = "redox-context-arch-aarch64-switch"
+why = "Keep the ARM register frame and select machine context switches instead of assembly."
+
+[[plain]]
+kernel = "redox"
+path = "src/arch/aarch64/interrupt/exception.rs"
+why = "Share the EL0 syscall register decoding and return path with the interpreter entry."

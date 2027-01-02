@@ -1,0 +1,141 @@
+{
+  "relibc/fcntl/fcntl": {
+    "bindings": {
+      "__errno_location": "relibc::header::errno::__errno_location",
+      "_exit": "relibc::header::unistd::_exit",
+      "close": "relibc::header::unistd::close",
+      "creat": "relibc::header::fcntl::creat",
+      "fcntl": "relibc::header::fcntl::fcntl",
+      "fprintf": "relibc::header::stdio::fprintf",
+      "open": "relibc::header::fcntl::open",
+      "printf": "relibc::header::stdio::printf",
+      "stderr": "relibc::header::stdio::stderr",
+      "strerror": "relibc::header::string::strerror"
+    },
+    "case_id": "relibc/fcntl/fcntl",
+    "extern_symbols": [
+      "__errno_location",
+      "_exit",
+      "close",
+      "creat",
+      "fcntl",
+      "fprintf",
+      "open",
+      "printf",
+      "stderr",
+      "strerror"
+    ],
+    "passed": true,
+    "source": "tests/fcntl/fcntl.c",
+    "source_sha256": "8073baa7ee6dac28afb0c817ee3d4118a2d4b26c5fe1159d1994cee1d3f32245",
+    "unbound": []
+  },
+  "relibc/stdio/sprintf": {
+    "bindings": {
+      "__errno_location": "relibc::header::errno::__errno_location",
+      "_exit": "relibc::header::unistd::_exit",
+      "fprintf": "relibc::header::stdio::fprintf",
+      "memset": "relibc::header::string::memset",
+      "printf": "relibc::header::stdio::printf",
+      "puts": "relibc::header::stdio::puts",
+      "snprintf": "relibc::header::stdio::snprintf",
+      "sprintf": "relibc::header::stdio::sprintf",
+      "stderr": "relibc::header::stdio::stderr",
+      "strerror": "relibc::header::string::strerror"
+    },
+    "case_id": "relibc/stdio/sprintf",
+    "extern_symbols": [
+      "__errno_location",
+      "_exit",
+      "fprintf",
+      "memset",
+      "printf",
+      "puts",
+      "snprintf",
+      "sprintf",
+      "stderr",
+      "strerror"
+    ],
+    "passed": true,
+    "source": "tests/stdio/sprintf.c",
+    "source_sha256": "bcd126b6325ddfbac8f5c8f8059d5752245eb202f68265140ece2d28265e86d4",
+    "unbound": []
+  },
+  "relibc/string/strlen": {
+    "bindings": {
+      "__errno_location": "relibc::header::errno::__errno_location",
+      "_exit": "relibc::header::unistd::_exit",
+      "fprintf": "relibc::header::stdio::fprintf",
+      "printf": "relibc::header::stdio::printf",
+      "puts": "relibc::header::stdio::puts",
+      "stderr": "relibc::header::stdio::stderr",
+      "strerror": "relibc::header::string::strerror",
+      "strlen": "relibc::header::string::strlen",
+      "strnlen": "relibc::header::string::strnlen",
+      "strnlen_s": "relibc::header::string::strnlen_s"
+    },
+    "case_id": "relibc/string/strlen",
+    "extern_symbols": [
+      "__errno_location",
+      "_exit",
+      "fprintf",
+      "printf",
+      "puts",
+      "stderr",
+      "strerror",
+      "strlen",
+      "strnlen",
+      "strnlen_s"
+    ],
+    "passed": true,
+    "source": "tests/string/strlen.c",
+    "source_sha256": "019552dbdce9e9bc438a1b623979fd9b523f36986e862980f9e91fb34bb62a5d",
+    "unbound": []
+  },
+  "relibc/sys_mman/posix_madvise": {
+    "bindings": {
+      "__assert_fail": "relibc::header::assert::__assert_fail",
+      "getpagesize": "relibc::header::unistd::getpagesize",
+      "mmap": "relibc::header::sys_mman::mmap",
+      "munmap": "relibc::header::sys_mman::munmap",
+      "posix_madvise": "relibc::header::sys_mman::posix_madvise"
+    },
+    "case_id": "relibc/sys_mman/posix_madvise",
+    "extern_symbols": [
+      "__assert_fail",
+      "getpagesize",
+      "mmap",
+      "munmap",
+      "posix_madvise"
+    ],
+    "passed": true,
+    "source": "tests/sys_mman/posix_madvise.c",
+    "source_sha256": "2903bbb7e2389c9337fa651ce1a7711ea536e7b3282747e192da48be4df9d2aa",
+    "unbound": []
+  },
+  "relibc/sys_uio/basic": {
+    "bindings": {
+      "__assert_fail": "relibc::header::assert::__assert_fail",
+      "__errno_location": "relibc::header::errno::__errno_location",
+      "close": "relibc::header::unistd::close",
+      "memcmp": "relibc::header::string::memcmp",
+      "pipe": "relibc::header::unistd::pipe",
+      "readv": "relibc::header::sys_uio::readv",
+      "writev": "relibc::header::sys_uio::writev"
+    },
+    "case_id": "relibc/sys_uio/basic",
+    "extern_symbols": [
+      "__assert_fail",
+      "__errno_location",
+      "close",
+      "memcmp",
+      "pipe",
+      "readv",
+      "writev"
+    ],
+    "passed": true,
+    "source": "tests/sys_uio/basic.c",
+    "source_sha256": "9c21d6f07594c4218ee97ee4b597beedc70c2f23fbbe9f5d0b1035120206b8e1",
+    "unbound": []
+  }
+}
